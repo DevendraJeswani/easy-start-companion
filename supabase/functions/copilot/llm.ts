@@ -3,7 +3,7 @@
 import { mockGenerate } from "./mock.ts";
 
 export type ToolSpec = { name: string; description: string; parameters: { type: "object"; properties: Record<string, unknown>; required?: string[] } };
-export type ToolCall = { id: string; name: string; args: Record<string, unknown> };
+export type ToolCall = { id: string; name: string; args: Record<string, unknown>; sig?: string };
 export type ToolResult = { id: string; name: string; result: unknown };
 export type Msg = { role: "user" | "assistant" | "tool"; text?: string; toolCalls?: ToolCall[]; toolResults?: ToolResult[] };
 export type GenerateInput = { system: string; messages: Msg[]; tools: ToolSpec[]; json?: boolean };
@@ -20,6 +20,8 @@ async function postJson(url: string, headers: Record<string, string>, body: unkn
 }
 
 // ---------------- Gemini (Google AI Studio) ----------------
+// On overload (503/429) or a retired model (404) we retry, then fall back to the next model.
+const FALLBACK_MODELS = ["gemini-3.1-flash-lite", "gemini-3.5-flash", "gemini-3.8-flash"];
 function geminiClient(apiKey: string, model: string): LLM {
   return {
     name: `gemini:${model}`,
@@ -29,7 +31,7 @@ function geminiClient(apiKey: string, model: string): LLM {
         if (m.role === "assistant") {
           const parts: unknown[] = [];
           if (m.text) parts.push({ text: m.text });
-          for (const c of m.toolCalls ?? []) parts.push({ functionCall: { name: c.name, args: c.args } });
+          for (const c of m.toolCalls ?? []) parts.push({ functionCall: { name: c.name, args: c.args }, ...(c.sig ? { thoughtSignature: c.sig } : {}) });
           return { role: "model", parts };
         }
         return { role: "user", parts: (m.toolResults ?? []).map((r) => ({ functionResponse: { name: r.name, response: { result: r.result } } })) };
@@ -40,9 +42,17 @@ function geminiClient(apiKey: string, model: string): LLM {
         generationConfig: { temperature: 0.1, ...(json && !tools.length ? { responseMimeType: "application/json" } : {}) },
       };
       if (tools.length) body["tools"] = [{ functionDeclarations: tools.map((t) => ({ name: t.name, description: t.description, parameters: t.parameters })) }];
-      const data = await postJson(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, { "x-goog-api-key": apiKey }, body);
+      let data: any, lastErr: unknown;
+      for (const m of [model, ...FALLBACK_MODELS.filter((x) => x !== model)]) {
+        for (let attempt = 0; attempt < 2 && !data; attempt++) {
+          try { data = await postJson(`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent`, { "x-goog-api-key": apiKey }, body); }
+          catch (e) { lastErr = e; if (!/HTTP (429|500|503|404)/.test(String(e))) throw e; if (/HTTP 404/.test(String(e))) break; await new Promise((r) => setTimeout(r, 1200 * (attempt + 1))); }
+        }
+        if (data) break;
+      }
+      if (!data) throw lastErr;
       const parts: any[] = data?.candidates?.[0]?.content?.parts ?? [];
-      const toolCalls = parts.filter((p) => p.functionCall).map((p, i) => ({ id: `g${Date.now()}_${i}`, name: p.functionCall.name as string, args: (p.functionCall.args ?? {}) as Record<string, unknown> }));
+      const toolCalls = parts.filter((p) => p.functionCall).map((p, i) => ({ id: `g${Date.now()}_${i}`, name: p.functionCall.name as string, args: (p.functionCall.args ?? {}) as Record<string, unknown>, ...(p.thoughtSignature ? { sig: p.thoughtSignature as string } : {}) }));
       const text = parts.filter((p) => typeof p.text === "string").map((p) => p.text as string).join("");
       return { text: text || undefined, toolCalls: toolCalls.length ? toolCalls : undefined };
     },
@@ -85,7 +95,7 @@ export function createLLM(cfg: LlmConfig): LLM {
   const provider = (cfg.provider || "mock").toLowerCase();
   if (provider === "mock") return mockClient();
   if (!cfg.apiKey) throw new Error("LLM_API_KEY is not set");
-  if (provider === "gemini") return geminiClient(cfg.apiKey, cfg.model || "gemini-flash-latest");
+  if (provider === "gemini") return geminiClient(cfg.apiKey, cfg.model || "gemini-3.1-flash-lite");
   if (provider === "claude" || provider === "anthropic") return claudeClient(cfg.apiKey, cfg.model || "claude-sonnet-5-5");
   throw new Error(`Unknown LLM_PROVIDER "${cfg.provider}" (use gemini, claude or mock)`);
 }
