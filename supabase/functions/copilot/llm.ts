@@ -85,7 +85,7 @@ export function createLLM(cfg: LlmConfig): LLM {
   const provider = (cfg.provider || "mock").toLowerCase();
   if (provider === "mock") return mockClient();
   if (!cfg.apiKey) throw new Error("LLM_API_KEY is not set");
-  if (provider === "gemini") return geminiClient(cfg.apiKey, cfg.model || "gemini-2.5-flash");
+  if (provider === "gemini") return geminiClient(cfg.apiKey, cfg.model || "gemini-flash-latest");
   if (provider === "claude" || provider === "anthropic") return claudeClient(cfg.apiKey, cfg.model || "claude-sonnet-5-5");
   throw new Error(`Unknown LLM_PROVIDER "${cfg.provider}" (use gemini, claude or mock)`);
 }
