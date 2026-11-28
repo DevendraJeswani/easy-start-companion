@@ -2,7 +2,8 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
-import { PGlite } from "@electric-sql/pglite";
+// Optional dev tool, not a project dependency (Vercel/bun age rule): npm i --no-save @electric-sql/pglite
+const { PGlite } = await import("@electric-sql/pglite");
 import { loadWorkbook } from "./load-xlsx.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
