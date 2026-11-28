@@ -22,7 +22,8 @@ _Last updated: autonomous session 1. Read this first when continuing._
 - [x] Browser import now uses timezone-independent date parsing (`src/lib/xlsx-parse.ts`), fixing SheetJS' machine-dependent seconds drift.
 
 ## In progress / next (in order)
-2. seed/import script (service-role) · 4. copilot edge function + chat UI · 5. evaluation set + runner · 6. Funnel/Campaigns/Tasks/Gates/Users pages · 7. README.
+- [x] `npm run seed -- "<xlsx>" [--apply]` (dry-run by default; --apply loads 28,063 rows + 3 demo users into the project in .env.local; refuses non-empty tables).
+4. copilot edge function + chat UI · 5. evaluation set + runner · 6. Funnel/Campaigns/Tasks/Gates/Users pages · 7. README.
 
 ## Known issues / risks
 - Nothing has been applied to any hosted database yet. The Lovable Cloud DB is untouched.

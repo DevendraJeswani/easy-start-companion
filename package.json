@@ -13,7 +13,8 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "verify:sql": "node scripts/verify-sql.mjs",
-    "truth": "node scripts/truth.mjs"
+    "truth": "node scripts/truth.mjs",
+    "seed": "node scripts/seed.mjs"
   },
   "overrides": {
     "rolldown": "1.2.1",

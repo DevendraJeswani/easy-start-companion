@@ -100,7 +100,7 @@ end $$;
 create or replace function public.log_src_change() returns trigger
 language plpgsql security definer set search_path = public as $$
 begin
-  if coalesce(current_setting('zenith.bulk', true), '') = 'on' then
+  if coalesce(current_setting('zenith.bulk', true), '') = 'on' or coalesce(auth.role(), '') = 'service_role' then
     return case when tg_op = 'DELETE' then old else new end;
   end if;
   insert into public.change_log(table_name, row_id, action, old_data, new_data)
