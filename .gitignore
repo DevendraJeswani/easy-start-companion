@@ -32,3 +32,4 @@ dist-ssr
 *.sw?
 supabase/.temp/
 eval/results-*.json
+.vercel/
