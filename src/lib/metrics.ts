@@ -4,6 +4,7 @@ import { supabase } from "@/integrations/supabase/client";
 export type Summary = {
   reach: number; spend: number; identified: number; registered: number; confirmed: number;
   attended: number; day1: number; day2: number; both_days: number; budget: number | null;
+  confirmed_external?: number; confirmed_attended?: number; walk_ins?: number;
   target_attendees: number | null; target_registrations: number | null; target_identified: number | null;
   event_name: string | null; event_start: string | null; event_end: string | null;
   history_start: string | null; history_end: string | null;
@@ -23,7 +24,8 @@ export type PaceRow = { days_before: number; cumulative: number; pct: number };
 export function derive(s: Summary) {
   const div = (a: number, b: number) => (b > 0 ? a / b : null);
   return {
-    showUp: div(s.attended, s.confirmed),
+    // Headline show-up = confirmed people who attended ÷ confirmed (never total attended ÷ confirmed).
+    showUp: div(s.confirmed_attended ?? 0, s.confirmed),
     costPerAttendee: div(s.spend, s.attended),
     costPerRegistration: div(s.spend, s.registered),
     identifiedRate: div(s.identified, s.reach),

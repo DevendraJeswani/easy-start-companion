@@ -69,9 +69,9 @@ function Overview2025() {
         <KpiCard label="Reach" value={fmtCompact(s.reach)} prov="Source" delta={chip(s.reach, p?.reach)} tip="Sum of reported_reach across daily marketing rows (repeated activity IDs counted once)." />
         <KpiCard label="Identified" value={fmtNum(s.identified)} prov="Source" delta={chip(s.identified, p?.identified)} tip="Distinct external people (person_type = external)." />
         <KpiCard label="Registered" value={fmtNum(s.registered)} prov="Source" delta={chip(s.registered, p?.registered)} tip="Distinct external people with a registration." />
-        <KpiCard label="Confirmed" value={fmtNum(s.confirmed)} prov="Source" delta={chip(s.confirmed, p?.confirmed)} tip="External registrations whose latest status before the event starts is 'confirmed'." />
+        <KpiCard label="Confirmed" value={fmtNum(s.confirmed)} prov="Source" delta={chip(s.confirmed, p?.confirmed)} tip="Registrations (all person types) whose latest status before the event starts is 'confirmed'. External-only is lower by internal, staff and test registrations." />
         <KpiCard label="Attended" value={fmtNum(s.attended)} prov="Source" delta={chip(s.attended, p?.attended)} tip="Distinct external people with an admitted + verified check-in on any day." />
-        <KpiCard label="Show-up rate" value={fmtPct(d.showUp !== null ? d.showUp * 100 : null)} prov="Source" delta={chip(d.showUp, dp?.showUp)} tip="Attended ÷ confirmed." />
+        <KpiCard label="Show-up rate" value={fmtPct(d.showUp !== null ? d.showUp * 100 : null)} prov="Source" delta={chip(d.showUp, dp?.showUp)} tip="Confirmed people who attended ÷ confirmed. Total attended also includes walk-ins and unconfirmed people, so it is not divided by confirmed." />
         <KpiCard label="Marketing spend" value={fmtINR(s.spend)} prov="Source" delta={chip(s.spend, p?.spend, true)} tip="Sum of marketing_spend_inr (net posted, whole INR)." />
         <KpiCard label="Cost per attendee" value={fmtINR(d.costPerAttendee)} prov="Source" delta={chip(d.costPerAttendee, dp?.costPerAttendee, true)} tip="Marketing spend ÷ attended." />
       </div>

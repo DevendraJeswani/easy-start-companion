@@ -23,8 +23,11 @@ export async function ensureDemoAccount(role: AppRole) {
     if (error || !data.user) throw new Error("Could not create demo account");
     user = data.user;
   }
+  // exactly one role: the new-user trigger adds "member", so replace whatever exists
   const { data: existing } = await supabaseAdmin.from("user_roles").select("role").eq("user_id", user.id);
-  if (!(existing ?? []).some((r) => r.role === role)) {
+  const roles = (existing ?? []).map((r) => r.role);
+  if (!(roles.length === 1 && roles[0] === role)) {
+    await supabaseAdmin.from("user_roles").delete().eq("user_id", user.id);
     await supabaseAdmin.from("user_roles").insert({ user_id: user.id, role });
   }
   return { email };

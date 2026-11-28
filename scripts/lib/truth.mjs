@@ -129,3 +129,12 @@ export function computeTruth(R) {
 
   return { summary, pace, engagement: bk, spend_before_t30_pct, campaigns, groups, steps, biggest_leak, pace2027, ratio };
 }
+
+/** 2027 pace for a given simulated registration count at a gate with deck curve share (used by changed-data evals). */
+export function pace2027For(ratio, regs, curvePct = 51, plan = { base: 2460, expected: 2900, stretch: 3200, recovery: 0.37 }) {
+  const run = (regs / (curvePct / 100)) * ratio;
+  const forecast = Math.round(run + plan.recovery * Math.max(0, plan.expected - run));
+  const c = curvePct / 100;
+  const verdict = regs >= (plan.stretch / ratio) * c ? "scale" : regs >= (plan.base / ratio) * c ? "change" : "release_reserve_and_local_push";
+  return { actual_pct: r1((100 * regs) / (plan.expected / ratio)), run_rate: Math.round(run), forecast, verdict };
+}
