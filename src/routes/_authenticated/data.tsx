@@ -6,7 +6,8 @@ import { CheckCircle2, AlertTriangle, Upload, RotateCcw, Pencil } from "lucide-r
 import { supabase } from "@/integrations/supabase/client";
 import { meQuery } from "@/lib/roles";
 import { summaryQuery, type Summary } from "@/lib/metrics";
-import { SOURCE_SHEETS, cellToText, normalizeHeader, type SourceTable } from "@/lib/source-sheets";
+import { SOURCE_SHEETS, normalizeHeader, type SourceTable } from "@/lib/source-sheets";
+import { sheetToRows } from "@/lib/xlsx-parse";
 import { fmtNum } from "@/lib/format";
 import { PageHeader, Panel, ProvTag } from "@/components/zenith/ui";
 import { Button } from "@/components/ui/button";
@@ -38,7 +39,7 @@ const EXPLAIN: Record<string, string> = {
   reach: "Sum of reported_reach, with repeated activity IDs (import-retry copies) counted once.",
   identified: "Distinct people with person_type = external; internal, staff and test people are excluded.",
   registered: "Distinct external people with a registration.",
-  confirmed: "External registrations whose latest status version before event start is 'confirmed'. A gap usually means the expected value also counts internal, staff or test registrations.",
+  confirmed: "Registrations (all person types) whose latest status version before event start is 'confirmed'. External-only would be lower by the internal, staff and test registrations.",
   attended: "Distinct external people with an admitted + verified check-in; repeated event IDs count once.",
   day1: "Distinct external verified admissions on the event's first day.",
   day2: "Distinct external verified admissions on the event's second day.",
@@ -87,16 +88,13 @@ function ImportPanel() {
   async function handleFile(file: File) {
     setErrors([]);
     const XLSX = await import("xlsx");
-    const wb = XLSX.read(await file.arrayBuffer(), { cellDates: true });
+    const wb = XLSX.read(await file.arrayBuffer(), { cellNF: true });
     const parsed: { table: SourceTable; rows: Record<string, Json>[] }[] = [];
     const problems: string[] = [];
     for (const s of SOURCE_SHEETS) {
       const ws = wb.Sheets[s.sheet];
       if (!ws) { problems.push(`Missing sheet "${s.sheet}"`); continue; }
-      const raw = XLSX.utils.sheet_to_json<Record<string, unknown>>(ws, { defval: null });
-      const rows = raw
-        .map((r) => Object.fromEntries(Object.entries(r).map(([k, v]) => [normalizeHeader(k), cellToText(v)])) as Record<string, Json>)
-        .filter((r) => Object.values(r).some((v) => v !== null));
+      const rows = sheetToRows(XLSX, ws as unknown as Record<string, unknown>) as Record<string, Json>[];
       const cols = new Set(rows.flatMap((r) => Object.keys(r)));
       const missing = s.required.filter((c) => !cols.has(c));
       if (missing.length) problems.push(`"${s.sheet}" is missing columns: ${missing.join(", ")}`);
