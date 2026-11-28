@@ -29,13 +29,19 @@ _Read this first when continuing. Updated at the end of autonomous session 1._
 ## Eval status
 - Offline (mock model + in-memory Postgres): first run 43/48; after fixing the mock planner/composer and exposing `cost_per_attendee` in `get_funnel`, the 5 failures re-ran green, so **48/48** (normal 19, calculation 9, follow-up 6, changed-data 4, unanswerable 6, action/role 4). This validates the pipeline (tools, SQL, contract, RLS, proposals, changed-data), not a real model's language quality. The real test needs the LLM key (`npm run eval:local` with `LLM_PROVIDER`/`LLM_API_KEY`, then `npm run eval:remote`).
 
-## Next (needs you)
-1. Create the Supabase project; put keys in `.env.local` (see `.env.example`); `supabase link` + `db push`; `npm run seed -- "<xlsx>" --apply`.
-2. Choose the LLM provider and set the secret (`supabase secrets set LLM_PROVIDER=gemini LLM_API_KEY=...`), `supabase functions deploy copilot`.
-3. `npm run eval:remote`, then `npm run eval:local` with the real key; fix prompt/tool gaps the eval reveals.
-4. Regenerate `src/integrations/supabase/types.ts` (`supabase gen types typescript --linked`).
-5. Host the frontend (Vercel) with the new `VITE_SUPABASE_*` env vars; the committed `.env` still points at Lovable Cloud.
-6. Visual QA of every page in a browser (only type-check/build were run; the UI has not been looked at against live data).
+## Session 2 (live on own Supabase project ekxcadlvewiwfagsnuga)
+- Migrations 0001–0009 pushed; xlsx seeded (28,063 rows); demo users + roles verified; live numbers match (`node scripts/live-check.mjs`: 2,540 / 1,925 / 2,050 / 75.8% / G2 44% vs 51%, forecast 2,649, member import denied, member task insert denied).
+- Performance: v_attended rewritten, indexes added, `authenticated` statement_timeout 45s (heavy functions take 3–7 s on the hosted DB).
+- Committed `.env` now points at the new project (URL + anon key only).
+- Copilot deployed (Gemini, `gemini-3.1-flash-lite`; model/fallbacks in `llm.ts`, `gemini-2.5-flash*` is retired for new keys). Needed: thought-signature echo for Gemini 3 tool calls. Live evals (12+ key questions incl. changed-data, unanswerable, follow-up, task/budget proposals): all pass except F02 (omits the registered-base %) and an occasional HTTP 546/5xx flake under load.
+- Decisions: 2027 provenance words (Simulated/Assumed) are appended by code if the model omits them; `get_summary` adds show-up and cost-per-attendee so the model never divides.
+- Deploy: README "Deploy on Vercel" lists env var names.
+
+## Next
+1. Visual QA of every page in a browser as admin/manager/member (only build/type-check and RPC checks done); fix UI bugs.
+2. Run the full 48-question eval remotely (`npm run eval:remote`); Gemini free tier is rate-limited, run in batches with `--only=`.
+3. Copilot latency (15–45 s): trim tool result sizes / cache heavy RPCs; consider materialised views.
+4. Regenerate Supabase types; Users page already built.
 
 ## Known issues / risks
 - Nothing has been applied to any hosted database. The Lovable Cloud DB is untouched.

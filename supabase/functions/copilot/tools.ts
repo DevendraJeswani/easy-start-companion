@@ -32,9 +32,9 @@ export const TOOLS: Record<string, Tool> = {
   },
   get_summary_as_of: {
     provenance: "Source",
-    spec: { name: "get_summary_as_of", description: "Headline 2025 counts (reach, spend, identified, registered, confirmed, attended, day1, day2, walk-ins) as of a date, optionally for one campaign. Use for 'as of' and changed-data questions; always re-call, data may have been edited.",
+    spec: { name: "get_summary_as_of", description: "Headline 2025 counts plus show_up_pct and cost_per_attendee (reach, spend, identified, registered, confirmed, attended, day1, day2, walk-ins) as of a date, optionally for one campaign. Use for 'as of' and changed-data questions; always re-call, data may have been edited.",
       parameters: { type: "object", properties: { date: str("YYYY-MM-DD; omit for latest"), campaign_id: str("optional campaign id") } } },
-    run: (a, c) => c.rpc("metrics_summary", { p_campaign: a["campaign_id"] ?? null, p_to: a["date"] ?? null }),
+    run: (a, c) => c.rpc("get_summary", { p_campaign: a["campaign_id"] ?? null, p_to: a["date"] ?? null }),
   },
   get_campaign_metrics: {
     provenance: "Source",

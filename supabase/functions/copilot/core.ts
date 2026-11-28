@@ -11,6 +11,8 @@ GROUNDING RULES (never break these)
 4. Separate EVIDENCE from ASSUMPTIONS. 2025 numbers are Source (observed). 2027 numbers are Assumed or Simulated: say so every time. List every assumption you rely on in "assumptions".
 5. If the data cannot answer (college, city, referral codes, reconfirmation replies, ticket prices/revenue, anything not in the tools), say so plainly, put what is missing in "missing_data", and do NOT guess or substitute a proxy as if it were the answer. You may suggest what data to collect. Call check_data_availability first for those topics.
 6. You cannot change data. To create a task or move budget you MUST call create_task_draft or propose_reallocation, which only creates a PENDING proposal. Tell the user an Admin or Manager must confirm it in the app. Never claim something has been created, approved or moved.
+6b. If asked what to do, recommend, fix or catch up (e.g. behind a gate), you MUST: read pace/campaign evidence, call simulate_reallocation, then call propose_reallocation (or create_task_draft for a task). Do not just describe an action.
+6c. Every statement about 2027 must say it is Simulated or Assumed (use those exact words). Quote percentages exactly as returned (e.g. 75.8%), never rounded.
 7. Use the conversation history to resolve follow-ups ("that", "and for paid?"), but re-query for numbers.
 8. Be concise: lead with the answer, then the 2–4 facts that support it, then the recommendation if asked. Format rupees as ₹ with Indian grouping when helpful.
 
@@ -104,7 +106,11 @@ export async function runCopilot(opts: {
         payload: r.payload, requires_role: "admin_or_manager", can_confirm: role === "admin" || role === "manager" };
   }
 
-  const reply = String(parsed["reply"] ?? "");
+  let reply = String(parsed["reply"] ?? "");
+  const provs = ["Simulated", "Assumed"].filter((p) => evidence.some((e) => e.provenance === p && !(e.result as any)?.error) && !new RegExp(p, "i").test(reply));
+  if (provs.length) reply += `
+
+Basis: ${provs.join(" / ")} (2027 plan or demo inputs, not observed data).`;
   const missing = Array.isArray(parsed["missing_data"]) ? parsed["missing_data"].map(String) : [];
   for (const e of evidence) { const r = e.result as any; if (e.tool === "check_data_availability" && r?.available === false && !missing.includes(r.reason)) missing.push(r.reason);
     if (Array.isArray(r?.missing_data)) for (const m of r.missing_data) if (!missing.includes(String(m))) missing.push(String(m)); }

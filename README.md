@@ -129,3 +129,12 @@ React + TypeScript + TanStack Start/Router/Query, Tailwind + shadcn/ui, Recharts
 - Simulations assume linear yield (no diminishing returns).
 - The mock model validates the pipeline, not language quality; run the eval with a real provider before relying on it.
 - Reach is summed platform-reported reach, not unique people.
+
+## Deploy on Vercel
+
+1. Import the GitHub repo in Vercel (framework preset: Other/auto; build command `npm run build`). Nitro auto-selects the Vercel output on Vercel. If it does not, add `NITRO_PRESET=vercel`.
+2. Environment variables (Project Settings → Environment Variables, all environments):
+   - Build + browser: `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY`, `VITE_SUPABASE_PROJECT_ID`
+   - Server functions (demo-login and user creation): `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SERVICE_ROLE_KEY` (secret, server-only)
+   - The LLM key is **not** a Vercel variable: it lives in Supabase secrets (`LLM_API_KEY`, `LLM_PROVIDER`, `LLM_MODEL`) and is only read by the edge function.
+3. Redeploy. Sign in with a demo login; the Data page "Data checks" card should show all green.
