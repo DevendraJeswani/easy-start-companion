@@ -87,7 +87,7 @@ Supabase Edge Function `copilot` (`supabase/functions/copilot`). No fine-tuning:
 
 ## Evaluation
 
-`eval/questions.json` holds 43 questions: normal, calculation, follow-up (multi-turn), changed-data (the runner edits rows, asks, then reverts), unanswerable, and action/role checks. **Expected values are computed from the xlsx** by `scripts/build-eval.mjs` (never typed by hand).
+`eval/questions.json` holds 48 questions: normal, calculation, follow-up (multi-turn), changed-data (the runner edits rows, asks, then reverts), unanswerable, and action/role checks. **Expected values are computed from the xlsx** by `scripts/build-eval.mjs` (never typed by hand).
 
 ```powershell
 npm run build:eval -- "C:\path\Attendee Dataset.xlsx"                 # regenerate expected answers from the data

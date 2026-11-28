@@ -127,6 +127,7 @@ function composeFrom(results: { name: string; result: any }[], question: string)
       if (r.forecast_before != null) parts.push(`Forecast ${num(r.forecast_before)} → ${num(r.forecast_after)}.`);
       for (const n of r.notes ?? []) parts.push(String(n)); assumptions.push(...(r.assumptions ?? []));
     } else if (name === "create_task_draft" || name === "propose_reallocation") {
+      if (name === "propose_reallocation" && r.payload?.simulation) parts.push(`Simulated effect: about ${r.payload.simulation.expected_added_attendees} added attendees (optimistic ${r.payload.simulation.optimistic_added_attendees}).`);
       parts.push(`I drafted "${r.payload?.title ?? "a budget move"}" as a pending proposal. Nothing is created or moved until an Admin or Manager confirms it in the app.`);
     }
   }

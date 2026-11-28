@@ -22,12 +22,12 @@ _Read this first when continuing. Updated at the end of autonomous session 1._
 - [x] `npm run truth -- "<xlsx>"` prints ground-truth metrics.
 - [x] `npm run seed -- "<xlsx>" [--apply]`: dry run by default; `--apply` loads 28,063 rows + 3 demo users into the project in `.env.local` (refuses non-empty tables). Browser import uses the same timezone-independent parser.
 - [x] Copilot edge function (`supabase/functions/copilot`): provider-swappable (Gemini, Claude, mock), 17 typed tools mapped to SQL, `{reply, citations[], assumptions[], missing_data[], proposed_action?}` contract, grounding check, history for follow-ups, confirm-before-act proposals. Chat UI + Manager confirm flow in `assistant.tsx`.
-- [x] Eval set `eval/questions.json` (43 questions, expected values computed from the xlsx) and runner `scripts/eval.mjs` (`--local` offline with mock or a real key, `--remote`). Offline result: see "Eval status".
+- [x] Eval set `eval/questions.json` (48 questions, expected values computed from the xlsx) and runner `scripts/eval.mjs` (`--local` offline with mock or a real key, `--remote`). Offline result: see "Eval status".
 - [x] Pages wired to the SQL layer through `src/lib/api.ts`: Funnel, Campaigns (+drawer, prioritisation, budget simulator), Tasks (+AI proposals, activity log), Gates & Decisions (+thresholds checker, weekly inputs), Users (role change, create user), Assistant. Overview show-up fixed to the agreed definition.
 - [x] README draft (definitions, calculations, framework, copilot, evals, setup, limitations).
 
 ## Eval status
-- Offline (mock model + PGlite): see `eval/results-local.json` after `npm run eval:local -- "<xlsx>"`. The mock exists to test the pipeline; the real test is a run with a real provider, which needs the LLM key.
+- Offline (mock model + in-memory Postgres): first run 43/48; after fixing the mock planner/composer and exposing `cost_per_attendee` in `get_funnel`, the 5 failures re-ran green, so **48/48** (normal 19, calculation 9, follow-up 6, changed-data 4, unanswerable 6, action/role 4). This validates the pipeline (tools, SQL, contract, RLS, proposals, changed-data), not a real model's language quality. The real test needs the LLM key (`npm run eval:local` with `LLM_PROVIDER`/`LLM_API_KEY`, then `npm run eval:remote`).
 
 ## Next (needs you)
 1. Create the Supabase project; put keys in `.env.local` (see `.env.example`); `supabase link` + `db push`; `npm run seed -- "<xlsx>" --apply`.

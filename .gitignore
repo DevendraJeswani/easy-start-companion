@@ -31,3 +31,4 @@ dist-ssr
 *.sln
 *.sw?
 supabase/.temp/
+eval/results-*.json
