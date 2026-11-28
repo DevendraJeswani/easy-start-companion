@@ -21,8 +21,10 @@ export const Route = createFileRoute("/_authenticated/overview")({
   component: Overview,
 });
 
-function addDays(iso: string, days: number) {
-  const d = new Date(`${iso}T00:00:00Z`);
+/** Date-only math on "YYYY-MM-DD" or a full timestamp ("YYYY-MM-DDTHH:mm:ss"); null when the input is not a valid date. */
+function addDays(iso: string, days: number): string | null {
+  const d = new Date(`${String(iso).slice(0, 10)}T00:00:00Z`);
+  if (Number.isNaN(d.getTime())) return null;
   d.setUTCDate(d.getUTCDate() + days);
   return d.toISOString().slice(0, 10);
 }
@@ -62,7 +64,7 @@ function Overview2025() {
     <div className="mx-auto max-w-7xl space-y-6">
       <PageHeader
         title="Overview"
-        subtitle={`${s.event_name ?? "2025 event"} · ${s.event_start} → ${s.event_end} · CampusFest 2025 – source data (historical)`}
+        subtitle={`${s.event_name ?? "2025 event"} · ${String(s.event_start).slice(0, 10)} → ${String(s.event_end ?? "").slice(0, 10)} · CampusFest 2025 – source data (historical)`}
         action={<PillToggle value={period} onChange={setPeriod} options={[{ value: "week", label: "Week" }, { value: "month", label: "Month" }]} />}
       />
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
@@ -152,7 +154,8 @@ function HorizontalFunnel({ s, prov }: { s: Summary; prov: Provenance }) {
     <div className="grid gap-3 md:grid-cols-5" aria-label={`${prov} funnel`}>
       {steps.map((st, i) => {
         const prev = i > 0 ? steps[i - 1]!.v : null;
-        const conv = prev ? (st.v / prev) * 100 : null;
+        const isAtt = st.label === "Attended" && s.confirmed_attended !== undefined;
+        const conv = prev ? ((isAtt ? s.confirmed_attended! : st.v) / prev) * 100 : null;
         // log scale so reach does not dwarf the rest
         const h = Math.max(12, (Math.log10(st.v + 1) / Math.log10(max + 1)) * 100);
         return (
@@ -160,7 +163,7 @@ function HorizontalFunnel({ s, prov }: { s: Summary; prov: Provenance }) {
             <div className="text-xs text-muted-foreground">{st.label}</div>
             <div className="mt-1 text-2xl font-bold">{fmtCompact(st.v)}</div>
             <div className="mt-3 h-2 overflow-hidden rounded-full bg-card"><div className="h-full rounded-full bg-primary" style={{ width: `${h}%` }} /></div>
-            <div className="mt-2 text-xs text-muted-foreground">{conv === null ? "Top of funnel" : `${fmtPct(conv)} from ${steps[i - 1]!.label.toLowerCase()}`}</div>
+            <div className="mt-2 text-xs text-muted-foreground">{conv === null ? "Top of funnel" : isAtt ? `${fmtPct(conv)} show-up (confirmed who attended ÷ confirmed)` : `${fmtPct(conv)} from ${steps[i - 1]!.label.toLowerCase()}`}</div>
           </div>
         );
       })}
