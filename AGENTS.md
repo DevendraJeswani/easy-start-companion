@@ -28,3 +28,11 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+## ZENITH Growth Center rules
+- Every KPI comes from the SQL metric layer (views `v_*` and functions `metrics_summary`, `metrics_daily`, `registration_pace`, `target_on`, `plan_summary`); UI only formats or takes simple ratios of those values. Why: reviewers edit data and every number must follow.
+- Source sheets are stored raw as `jsonb data` in one `src_*` table per sheet; views map the real column names and dedupe repeated source IDs. Why: keeps every source column and lets admins edit any field.
+- Metric definitions follow the dataset field guide: external people only, attendance = admitted + verified check-in, latest status version before event start, targets by effective_at.
+- Roles live in `user_roles`; RLS enforces admin (source data, plan event/gates), manager+admin (plan items, tasks); members are read-only in the database, and the UI hides controls too.
+- 2025 numbers carry a "Source" tag; 2027 numbers carry "Assumed" or "Simulated" (`ProvTag`). Why: sourced facts and assumptions must stay visually distinct.
+- Demo accounts are created on demand by the `prepareDemoAccount` server function (fixed emails, fixed roles).
