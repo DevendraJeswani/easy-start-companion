@@ -57,6 +57,7 @@ begin
     'show_up_pct', round(100.0 * (s->>'confirmed_attended')::numeric / nullif((s->>'confirmed')::numeric, 0), 1),
     'show_up_basis', 'confirmed people who attended ÷ confirmed',
     'attended_total', (s->>'attended')::int,
+    'cost_per_attendee', round((s->>'spend')::numeric / nullif((s->>'attended')::numeric, 0)),
     'walk_ins', (s->>'walk_ins')::int,
     'both_days_pct', round(100.0 * (s->>'both_days')::numeric / nullif((s->>'attended')::numeric, 0), 1),
     'biggest_leak', jsonb_build_object('step', worst, 'drop_pct', round(worst_drop, 1)),

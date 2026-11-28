@@ -14,7 +14,10 @@
     "test:watch": "vitest",
     "verify:sql": "node scripts/verify-sql.mjs",
     "truth": "node scripts/truth.mjs",
-    "seed": "node scripts/seed.mjs"
+    "seed": "node scripts/seed.mjs",
+    "build:eval": "node scripts/build-eval.mjs",
+    "eval:local": "node --no-warnings scripts/eval.mjs --local",
+    "eval:remote": "node --no-warnings scripts/eval.mjs --remote"
   },
   "overrides": {
     "rolldown": "1.2.1",

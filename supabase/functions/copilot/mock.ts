@@ -47,10 +47,10 @@ function plan(raw: string): Plan {
     return { calls: [["create_task_draft", { title: title.charAt(0).toUpperCase() + title.slice(1), due_date: dateIn(raw)?.replace("2025", "2027"), description: "Created from a copilot suggestion; pending confirmation." }]] };
   }
   if (/\b(move|shift|reallocate|transfer)\b|what if.*(move|shift)|simulate/.test(t) && amountIn(raw)) {
-    const found = LINES.filter(([re]) => re.test(t)).map(([, n]) => n);
+    const found = LINES.map(([re, n]) => ({ n, i: t.search(re) })).filter((x) => x.i >= 0).sort((a, b) => a.i - b.i).map((x) => x.n);
     const from = /from (the )?reserve|reserve to|reserve into/.test(t) ? "Scale-up reserve" : found[0] ?? "Scale-up reserve";
     const to = found.find((n) => n !== from) ?? "Referral squads";
-    const sim = /simulate|what if|what happens|would/.test(t);
+    const sim = /simulate|what if|what happens|would|how many|expect|extra|impact|effect|gain/.test(t);
     return { calls: [sim ? ["simulate_reallocation", { from_line: from, to_line: to, amount: amountIn(raw), gate: "G2" }] : ["propose_reallocation", { from_line: from, to_line: to, amount: amountIn(raw), gate: "G2", rationale: "Requested by the user; see simulation.", task_title: "Execute the approved budget move" }]] };
   }
   const bet = /(commitment|hype|referral squad|contingent|road to)/.exec(t);
@@ -70,6 +70,7 @@ function plan(raw: string): Plan {
   if (/(before t-?30|early spend|front.?load|spend timing|spent early)/.test(t)) return { calls: [["get_spend_timing", {}]] };
   const asOf = dateIn(raw);
   if (/\bas of\b|\bby\b|\bbefore\b|\bupto\b|\bup to\b/.test(t) && asOf) return { calls: [["get_summary_as_of", { date: asOf }]] };
+  if (/(total|overall) (marketing )?spend|how much (did we|was) (spend|spent)|marketing spend/.test(t) && !named.length && !/(paid|partner|campaign|channel)/.test(t)) return { calls: [["get_funnel", {}]] };
   if (/(cost per|cpa|campaign|channel|paid|partner|cheapest|expensive|best|worst|roi|efficien|₹\/attendee|per attendee)/.test(t) || named.length)
     return { calls: [["get_campaign_metrics", named.length === 1 && !/(paid|partner)/.test(t) ? { campaign_id: named[0]![1] } : {}]] };
   if (/(registration pace|how fast|t-?\d+)/.test(t)) return { calls: [["get_registration_pace", {}]] };
@@ -94,6 +95,7 @@ function composeFrom(results: { name: string; result: any }[], question: string)
       parts.push(`Show-up = confirmed people who attended ÷ confirmed = ${num(s.confirmed_attended)} ÷ ${num(s.confirmed)} = ${r.show_up_pct}%. Total attended ${num(s.attended)} also includes ${num(s.walk_ins)} walk-ins and unconfirmed people.`);
       parts.push(`Day 1 ${num(s.day1)}, Day 2 ${num(s.day2)}; ${num(s.both_days)} (${r.both_days_pct}%) came both days. Biggest person-level leak: ${r.biggest_leak.step} (${r.biggest_leak.drop_pct}% drop).`);
       if (/engag/.test(q)) for (const b of r.engagement.buckets) parts.push(`${b.bucket}: ${b.show_up_pct}% of registered attended.`);
+      parts.push(`Marketing spend ${inr(s.spend)}; cost per attendee ${inr(r.cost_per_attendee)} (spend ÷ unique attendees).`);
       parts.push(`${r.spend_timing.before_t30_pct}% of spend happened before T-30.`);
       assumptions.push("Show-up uses confirmed people who attended ÷ confirmed (confirmed counts all person types).");
     } else if (name === "get_summary_as_of") {
