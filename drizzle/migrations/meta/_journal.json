@@ -1,20 +1,5 @@
 {
   "version": "7",
   "dialect": "postgresql",
-  "entries": [
-    {
-      "idx": 0,
-      "version": "7",
-      "when": 1795858462629,
-      "tag": "0000_zenith_core",
-      "breakpoints": true
-    },
-    {
-      "idx": 1,
-      "version": "7",
-      "when": 1795858553783,
-      "tag": "0001_metric_layer_real_columns",
-      "breakpoints": true
-    }
-  ]
+  "entries": []
 }
