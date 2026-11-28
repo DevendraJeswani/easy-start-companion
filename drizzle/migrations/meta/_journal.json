@@ -1,5 +1,13 @@
 {
   "version": "7",
   "dialect": "postgresql",
-  "entries": []
+  "entries": [
+    {
+      "idx": 0,
+      "version": "7",
+      "when": 1795860405568,
+      "tag": "0000_tighten_selected_security_access",
+      "breakpoints": true
+    }
+  ]
 }
