@@ -113,8 +113,15 @@ export const approveProposal = (id: string) => call<{ proposal_id: string; task_
 export const rejectProposal = (id: string, reason?: string) => call<null>("reject_proposal", { p_id: id, p_reason: reason ?? null });
 export const createProposal = (kind: Proposal["kind"], title: string, payload: Record<string, unknown>, rationale: string) => call<string>("create_proposal", { p_kind: kind, p_title: title, p_payload: payload, p_rationale: rationale });
 export const setRole = (user: string, role: "admin" | "manager" | "member") => call<null>("admin_set_role", { p_user: user, p_role: role });
-export const upsertWeekly = (w: { week_ending: string; registrations_cum: number; identified_cum?: number | null; spend_cum?: number | null; source: "Actual" | "Simulated"; notes?: string | null }) =>
-  must(db.from("weekly_metrics").upsert(w, { onConflict: "week_ending" }));
+export const submitWeeklyReport = (w: { week_ending: string; registrations_cum: number; spend_cum?: number | null; manager_id?: string | null }) =>
+  call<{ id: string; status: "pending" | "approved" }>("submit_weekly_report", {
+    p_week_ending: w.week_ending, p_registrations_cum: w.registrations_cum,
+    p_spend_cum: w.spend_cum ?? null, p_manager: w.manager_id ?? null,
+  });
+export const decideWeeklyReport = (id: string, approve: boolean) =>
+  call<null>("decide_weekly_report", { p_id: id, p_approve: approve });
+export const setReportingManager = (user: string, manager: string | null) =>
+  call<null>("set_reporting_manager", { p_user: user, p_manager: manager });
 
 export async function askCopilot(message: string, conversationId: string | null): Promise<CopilotAnswer> {
   const { data, error } = await db.functions.invoke("copilot", { body: { message, conversation_id: conversationId } });
