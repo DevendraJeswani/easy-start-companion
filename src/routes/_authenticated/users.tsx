@@ -7,6 +7,7 @@ import { profilesQuery, setRole, setReportingManager, userRolesQuery, adminAcces
 import { adminCreateUser } from "@/lib/users.functions";
 import { meQuery, type AppRole } from "@/lib/roles";
 import { useAdminPreview } from "@/components/zenith/admin-preview";
+import { useAdminPreview } from "@/components/zenith/admin-preview";
 import { PageHeader, Panel } from "@/components/zenith/ui";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -34,6 +35,7 @@ const ROLE_HELP: Record<AppRole, string> = {
 
 function UsersPage() {
   const qc = useQueryClient();
+  const { isPreview, requestAdminAction } = useAdminPreview();
   const { data: me } = useQuery(meQuery());
   const profiles = useQuery(profilesQuery());
   const roles = useQuery(userRolesQuery());
@@ -47,8 +49,19 @@ function UsersPage() {
 
   if (!me) return <div className="p-8 text-sm text-muted-foreground">Loading users…</div>;
 
-  const roleOf = (id: string): AppRole => { const r = (roles.data ?? []).filter((x) => x.user_id === id).map((x) => x.role); return r.includes("admin") ? "admin" : r.includes("manager") ? "manager" : "member"; };
-  const managers = (profiles.data ?? []).filter((p) => roleOf(p.id) === "manager" || roleOf(p.id) === "admin").sort((a,b) => (a.email ?? "").localeCompare(b.email ?? ""));
+  const previewProfiles = [
+    { id: "preview-admin", email: "admin@zenith.demo", full_name: "Demo Admin", reporting_manager_id: null },
+    { id: "preview-manager", email: "manager@zenith.demo", full_name: "Demo Manager", reporting_manager_id: null },
+    { id: "preview-member", email: "member@zenith.demo", full_name: "Demo Member", reporting_manager_id: "preview-manager" },
+  ];
+  const visibleProfiles = isPreview && !(profiles.data?.length) ? previewProfiles : profiles.data ?? [];
+  const roleOf = (id: string): AppRole => {
+    if (id === "preview-admin") return "admin";
+    if (id === "preview-manager") return "manager";
+    const r = (roles.data ?? []).filter((x) => x.user_id === id).map((x) => x.role);
+    return r.includes("admin") ? "admin" : r.includes("manager") ? "manager" : "member";
+  };
+  const managers = visibleProfiles.filter((p) => roleOf(p.id) === "manager" || roleOf(p.id) === "admin").sort((a,b) => (a.email ?? "").localeCompare(b.email ?? ""));
   const managerLabel = (id: string) => { const i = managers.findIndex((m) => m.id === id); return i >= 0 ? `Demo Manager ${i + 1}` : "Unassigned"; };
   return (
     <div className="mx-auto max-w-4xl space-y-6">
@@ -67,10 +80,10 @@ function UsersPage() {
           </div>)}
         </div>}
       </Panel>
-      <Panel title="Team">
+      <Panel title="Team" action={isPreview ? <span className="text-xs text-muted-foreground">Illustrative preview data</span> : undefined}>
         <table className="w-full text-sm">
           <thead><tr className="text-left text-muted-foreground"><th className="py-2">Email</th><th>Role</th><th>Reporting manager</th></tr></thead>
-          <tbody>{(profiles.data ?? []).map((p) => (
+          <tbody>{visibleProfiles.map((p) => (
             <tr key={p.id} className="border-t"><td className="py-2.5">{p.email}{p.id === me?.id && <span className="ml-2 text-xs text-muted-foreground">(you)</span>}</td>
               <td><Select value={roleOf(p.id)} onValueChange={(v) => { if (isPreview) requestAdminAction(); else change.mutate({ id: p.id, role: v as AppRole }); }} disabled={p.id === me?.id}><SelectTrigger className="h-8 w-36"><SelectValue /></SelectTrigger><SelectContent>{(["admin", "manager", "member"] as AppRole[]).map((r) => <SelectItem key={r} value={r}>{r}</SelectItem>)}</SelectContent></Select></td>
               <td>{roleOf(p.id) === "member" ? <Select value={p.reporting_manager_id ?? "unassigned"} onValueChange={(v) => { if (isPreview) requestAdminAction(); else assignManager.mutate({ id: p.id, manager: v === "unassigned" ? null : v }); }}><SelectTrigger className="h-8 w-48"><SelectValue placeholder="Assign manager" /></SelectTrigger><SelectContent><SelectItem value="unassigned">Unassigned</SelectItem>{managers.slice(0,5).map((m) => <SelectItem key={m.id} value={m.id}>{managerLabel(m.id)}</SelectItem>)}</SelectContent></Select> : <span className="text-xs text-muted-foreground">—</span>}</td></tr>
