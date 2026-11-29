@@ -14,7 +14,12 @@ function PageError({ error, reset }: { error: unknown; reset: () => void }) {
 
 export const getRouter = () => {
   // One client per request: a module-level QueryClient leaks cached data between SSR requests.
-  const queryClient = new QueryClient({\n    defaultOptions: {\n      queries: { staleTime: 30_000, gcTime: 5 * 60_000, refetchOnWindowFocus: false, retry: 1 },\n      mutations: { retry: 0 },\n    },\n  });
+  const queryClient = new QueryClient({
+    defaultOptions: {
+      queries: { staleTime: 30_000, gcTime: 5 * 60_000, refetchOnWindowFocus: false, retry: 1 },
+      mutations: { retry: 0 },
+    },
+  });
 
   const router = createRouter({
     routeTree,
