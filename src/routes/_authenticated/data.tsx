@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { CheckCircle2, AlertTriangle, Upload, RotateCcw, Pencil } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { meQuery } from "@/lib/roles";
+import { useAdminPreview } from "@/components/zenith/admin-preview";
 import { summaryQuery, type Summary } from "@/lib/metrics";
 import { SOURCE_SHEETS, normalizeHeader, type SourceTable } from "@/lib/source-sheets";
 import { sheetToRows } from "@/lib/xlsx-parse";
@@ -133,13 +134,13 @@ function ImportPanel() {
   return (
     <Panel title="Import Attendee_Dataset.xlsx" action={<ProvTag kind="Source" />}>
       <div className="flex flex-wrap gap-3">
-        <Button asChild disabled={!!progress && progress.done < progress.total}>
+        <Button asChild disabled={!!progress && progress.done < progress.total} onClick={(e) => { if (isPreview) { e.preventDefault(); requestAdminAction(); } }}>
           <label className="cursor-pointer">
             <Upload className="h-4 w-4" /> Choose Excel file
             <input type="file" accept=".xlsx" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) void handleFile(f); e.target.value = ""; }} />
           </label>
         </Button>
-        <Button variant="outline" onClick={() => setConfirmReset(true)} disabled={!hasData}><RotateCcw className="h-4 w-4" /> Reset and re-import</Button>
+        <Button variant="outline" onClick={() => { if (isPreview) requestAdminAction(); else setConfirmReset(true); }} disabled={!hasData}><RotateCcw className="h-4 w-4" /> Reset and re-import</Button>
       </div>
       {progress && (
         <div className="mt-5">
@@ -250,7 +251,7 @@ function RowEditor() {
               <tr key={r.id} className="border-t">
                 <td className="px-3 py-2 text-muted-foreground">{r.row_num}</td>
                 {cols.map((c) => <td key={c} className="max-w-48 truncate whitespace-nowrap px-3 py-2">{String(r.data[c] ?? "")}</td>)}
-                <td className="px-2"><Button size="sm" variant="ghost" aria-label={`Edit row ${r.row_num}`} onClick={() => setEditing({ id: r.id, data: { ...r.data } })}><Pencil className="h-3.5 w-3.5" /></Button></td>
+                <td className="px-2"><Button size="sm" variant="ghost" aria-label={`Edit row ${r.row_num}`} onClick={() => { if (isPreview) requestAdminAction(); else setEditing({ id: r.id, data: { ...r.data } }); }}><Pencil className="h-3.5 w-3.5" /></Button></td>
               </tr>
             ))}
           </tbody>
