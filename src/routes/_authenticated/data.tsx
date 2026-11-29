@@ -74,6 +74,7 @@ function useCounts() {
 }
 
 function ImportPanel() {
+  const { isPreview, requestAdminAction } = useAdminPreview();
   const qc = useQueryClient();
   const counts = useCounts();
   const [progress, setProgress] = useState<{ done: number; total: number; label: string } | null>(null);
@@ -199,6 +200,7 @@ function ChecksPanel() {
 const PAGE = 25;
 
 function RowEditor() {
+  const { isPreview, requestAdminAction } = useAdminPreview();
   const qc = useQueryClient();
   const [table, setTable] = useState<SourceTable>("src_daily_marketing");
   const [page, setPage] = useState(0);
@@ -219,6 +221,7 @@ function RowEditor() {
   const cols = Object.keys(rows.data?.data[0]?.data ?? {});
 
   async function save() {
+    if (isPreview) { requestAdminAction(); return; }
     if (!editing) return;
     const { error } = await supabase.from(table).update({ data: editing.data, updated_at: new Date().toISOString() }).eq("id", editing.id);
     if (error) { toast.error("Could not save the row"); return; }
