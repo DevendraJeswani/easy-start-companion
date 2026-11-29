@@ -23,10 +23,8 @@ export const Route = createFileRoute("/auth")({
   component: AuthPage,
 });
 
-const DEMOS: { role: "member"; label: string; email: string; icon: typeof Eye; blurb: string }[] = [
-  { role: "admin", label: "Sign in as Admin", email: "admin@zenith.demo", icon: ShieldCheck, blurb: "Everything, plus data, users and targets" },
-  { role: "manager", label: "Sign in as Manager", email: "manager@zenith.demo", icon: Briefcase, blurb: "Runs campaigns, tasks and approvals" },
-  { role: "member", label: "Sign in as Member", email: "member@zenith.demo", icon: Eye, blurb: "Read-only, can ask the assistant" },
+const DEMOS = [
+  { role: "member" as const, label: "Continue as Demo Member", email: "member@zenith.demo", icon: Eye, blurb: "Explore the demo with limited, read-only access" },
 ];
 
 function AuthPage() {
@@ -70,7 +68,7 @@ function AuthPage() {
       <div className="flex items-center justify-center p-6">
         <div className="w-full max-w-md">
           <h1 className="text-3xl font-bold tracking-tight">Welcome back</h1>
-          <p className="mt-2 text-sm text-muted-foreground">Pick a demo role or sign in with your account.</p>
+          <p className="mt-2 text-sm text-muted-foreground">This is a demo environment. Enter any email and password to continue with limited Member access.</p>
           <div className="mt-8 grid gap-3">
             {DEMOS.map((d) => (
               <button
@@ -90,7 +88,7 @@ function AuthPage() {
               </button>
             ))}
           </div>
-          <p className="mt-3 text-xs text-muted-foreground">Demo access is restricted to the Member role. Admin and Manager accounts require authorized credentials.</p>\n          <div className="my-8 flex items-center gap-3 text-xs text-muted-foreground"><span className="h-px flex-1 bg-border" />or<span className="h-px flex-1 bg-border" /></div>
+          <div className="my-8 flex items-center gap-3 text-xs text-muted-foreground"><span className="h-px flex-1 bg-border" />or<span className="h-px flex-1 bg-border" /></div>
           <form
             className="grid gap-4"
             onSubmit={async (ev) => {
