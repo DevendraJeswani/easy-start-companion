@@ -1,11 +1,10 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { toast } from "sonner";
-import { ShieldCheck, Briefcase, Eye, Loader2 } from "lucide-react";
+import { Eye, Loader2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useServerFn } from "@tanstack/react-start";
 import { prepareDemoAccount } from "@/lib/demo.functions";
-import type { AppRole } from "@/lib/roles";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -24,10 +23,8 @@ export const Route = createFileRoute("/auth")({
   component: AuthPage,
 });
 
-const DEMOS: { role: AppRole; label: string; email: string; icon: typeof Eye; blurb: string }[] = [
-  { role: "admin", label: "Sign in as Admin", email: "admin@zenith.demo", icon: ShieldCheck, blurb: "Everything, plus data, users and targets" },
-  { role: "manager", label: "Sign in as Manager", email: "manager@zenith.demo", icon: Briefcase, blurb: "Runs campaigns, tasks and approvals" },
-  { role: "member", label: "Sign in as Member", email: "member@zenith.demo", icon: Eye, blurb: "Read-only, can ask the assistant" },
+const DEMOS = [
+  { role: "member" as const, label: "Continue as Demo Member", email: "member@zenith.demo", icon: Eye, blurb: "Explore the demo with limited, read-only access" },
 ];
 
 function AuthPage() {
@@ -43,7 +40,7 @@ function AuthPage() {
     navigate({ to: "/overview", replace: true });
   }
 
-  async function demo(role: AppRole, e: string) {
+  async function demo(role: "member", e: string) {
     setBusy(role);
     try {
       await prepare({ data: { role } });
@@ -71,7 +68,7 @@ function AuthPage() {
       <div className="flex items-center justify-center p-6">
         <div className="w-full max-w-md">
           <h1 className="text-3xl font-bold tracking-tight">Welcome back</h1>
-          <p className="mt-2 text-sm text-muted-foreground">Pick a demo role or sign in with your account.</p>
+          <p className="mt-2 text-sm text-muted-foreground">This is a demo environment. Enter any email and password to continue with limited Member access.</p>
           <div className="mt-8 grid gap-3">
             {DEMOS.map((d) => (
               <button
@@ -97,12 +94,18 @@ function AuthPage() {
             onSubmit={async (ev) => {
               ev.preventDefault();
               setBusy("form");
-              try { await signIn(email, password); } catch { toast.error("Wrong email or password."); } finally { setBusy(null); }
+              try {
+                // Public demo access always maps to the restricted member account.
+                // The typed values are intentionally not treated as verified credentials.
+                const member = DEMOS[0]!;
+                await prepare({ data: { role: "member" } });
+                await signIn(member.email, "Demo@1234");
+              } catch { toast.error("Could not enter the demo. Please try again."); } finally { setBusy(null); }
             }}
           >
             <div className="grid gap-2"><Label htmlFor="email">Email</Label><Input id="email" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} /></div>
             <div className="grid gap-2"><Label htmlFor="password">Password</Label><Input id="password" type="password" required value={password} onChange={(e) => setPassword(e.target.value)} /></div>
-            <Button type="submit" disabled={busy !== null}>Sign in</Button>
+            <div className="grid gap-2"><Button type="submit" disabled={busy !== null}>Enter demo</Button><Button type="button" variant="outline" disabled={busy !== null} onClick={async () => { setBusy("account"); try { await signIn(email, password); } catch { toast.error("Could not sign in. Check your account credentials."); } finally { setBusy(null); } }}>Sign in with account</Button></div>
           </form>
         </div>
       </div>

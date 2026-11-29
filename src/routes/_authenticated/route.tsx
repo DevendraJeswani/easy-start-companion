@@ -1,15 +1,16 @@
 import { createFileRoute, Link, Outlet, redirect, useNavigate, useRouterState } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   LayoutDashboard, Filter, Megaphone, ListChecks, Flag, Sparkles, Database, Users, BookOpen,
-  PanelLeftClose, PanelLeftOpen, LogOut,
+  PanelLeftClose, PanelLeftOpen, LogOut, Compass, ChevronLeft, ChevronRight,
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { meQuery, type AppRole } from "@/lib/roles";
 import { DatasetProvider, useDataset } from "@/lib/dataset";
 import { PillToggle } from "@/components/zenith/ui";
 import { cn } from "@/lib/utils";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 
 export const Route = createFileRoute("/_authenticated")({
   ssr: false,
@@ -40,10 +41,24 @@ const ROLE_STYLE: Record<AppRole, string> = {
 
 function Layout() {
   const [collapsed, setCollapsed] = useState(false);
+  const [tourOpen, setTourOpen] = useState(false);
+  const [tourStep, setTourStep] = useState(0);
   const path = useRouterState({ select: (s) => s.location.pathname });
   const { data: me } = useQuery(meQuery());
   const qc = useQueryClient();
   const navigate = useNavigate();
+
+  useEffect(() => {
+    if (!me?.id) return;
+    const key = `zenith.tour.completed.${me.id}`;
+    if (localStorage.getItem(key) !== "true") setTourOpen(true);
+  }, [me?.id]);
+
+  function finishTour() {
+    if (me?.id) localStorage.setItem(`zenith.tour.completed.${me.id}`, "true");
+    setTourOpen(false);
+    setTourStep(0);
+  }
 
   async function signOut() {
     await qc.cancelQueries();
@@ -93,7 +108,7 @@ function Layout() {
         </aside>
         <div className="flex min-w-0 flex-1 flex-col">
           <header className="sticky top-0 z-10 flex h-16 items-center justify-between gap-4 border-b bg-background/90 px-8 backdrop-blur">
-            <DatasetSwitch />
+            <div className="flex items-center gap-3"><DatasetSwitch /><button type="button" onClick={() => { setTourStep(0); setTourOpen(true); }} className="inline-flex items-center gap-2 rounded-lg border px-3 py-2 text-xs font-medium text-muted-foreground transition hover:bg-secondary hover:text-foreground"><Compass className="h-4 w-4" />Take a tour</button></div>
             {me && (
               <div className="flex items-center gap-3">
                 <div className="text-right">
@@ -109,6 +124,21 @@ function Layout() {
           </main>
         </div>
       </div>
+      <Dialog open={tourOpen} onOpenChange={(open) => { if (!open) finishTour(); }}>
+        <DialogContent className="sm:max-w-lg">
+          <DialogHeader>
+            <div className="mb-2 flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-primary"><Compass className="h-4 w-4" /> Quick walkthrough <span className="ml-auto text-muted-foreground">{tourStep + 1} of {TOUR_STEPS.length}</span></div>
+            <DialogTitle className="text-2xl">{TOUR_STEPS[tourStep]!.title}</DialogTitle>
+            <DialogDescription className="text-sm leading-6">{TOUR_STEPS[tourStep]!.description}</DialogDescription>
+          </DialogHeader>
+          {tourStep === 3 && me && <div className="rounded-lg border p-3 text-sm"><strong>Your permissions ({me.role})</strong><p className="mt-1">{me.role === "admin" ? "Data: edit historical rows, import and reset. Users: assign roles and reporting managers. Gates: edit reports directly." : me.role === "manager" ? "Gates: submit and correct recent reports, approve assigned member submissions. Tasks: manage execution and eligible AI proposals. Historical edits and user management require an admin." : "Gates: submit reports for your assigned manager to approve. Tasks: update your assigned task status. Historical data, official metrics and budgets cannot be edited directly."}</p></div>}
+          <div className="flex gap-1.5">{TOUR_STEPS.map((item, i) => <div key={item.title} className={`h-1.5 flex-1 rounded-full ${i <= tourStep ? "bg-primary" : "bg-secondary"}`} />)}</div>
+          <DialogFooter className="flex-row items-center justify-between sm:justify-between">
+            <button type="button" onClick={finishTour} className="text-sm text-muted-foreground hover:text-foreground">Skip tour</button>
+            <div className="flex gap-2">{tourStep > 0 && <button type="button" onClick={() => setTourStep((v) => v - 1)} className="rounded-lg border px-3 py-2 text-sm"><ChevronLeft className="mr-1 inline h-4 w-4" />Back</button>}{tourStep < TOUR_STEPS.length - 1 ? <button type="button" onClick={() => setTourStep((v) => v + 1)} className="rounded-lg bg-primary px-3 py-2 text-sm text-primary-foreground">Next<ChevronRight className="ml-1 inline h-4 w-4" /></button> : <button type="button" onClick={finishTour} className="rounded-lg bg-primary px-3 py-2 text-sm text-primary-foreground">Get started</button>}</div>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </DatasetProvider>
   );
 }
@@ -126,3 +156,12 @@ function DatasetSwitch() {
     />
   );
 }
+
+
+const TOUR_STEPS = [
+  { title: "Welcome to ZENITH", description: "Your growth command center. Use the switch at the top to move between 2025 actuals and the 2027 plan." },
+  { title: "Overview and Funnel", description: "Start with headline KPIs, targets and budget. The Funnel page shows how people move from reach and identification through registration, confirmation and attendance." },
+  { title: "Campaigns", description: "Compare campaigns by spend, registrations, attendance and efficiency. Open a campaign to investigate its performance." },
+  { title: "Gates & Decisions", description: "Track progress against registration targets. Submit weekly figures here; member submissions go to the assigned reporting manager for approval." },
+  { title: "AI Assistant and Tasks", description: "Ask business questions, explore recommendations, manage tasks and review activity. Your available actions depend on your role." },
+];

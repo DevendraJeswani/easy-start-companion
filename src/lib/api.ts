@@ -67,13 +67,15 @@ export type Task = {
   id: string; title: string; description: string | null; status: "todo" | "in_progress" | "blocked" | "done"; priority: string; due_date: string | null;
   assigned_to: string | null; source: "manual" | "ai"; proposal_id: string | null; plan_item_id: string | null; created_at: string;
 };
-export type Profile = { id: string; email: string | null; full_name: string | null };
+export type Profile = { id: string; email: string | null; full_name: string | null; reporting_manager_id: string | null };
 export type Proposal = {
   id: string; kind: "create_task" | "reallocate_budget"; title: string; rationale: string | null; payload: Record<string, unknown>; status: "pending" | "approved" | "rejected";
   proposed_by: string | null; decided_by: string | null; decided_at: string | null; created_at: string;
 };
 export type Activity = { id: number; at: string; actor_email: string | null; action: string; summary: string };
-export type WeeklyMetric = { id: string; week_ending: string; registrations_cum: number; identified_cum: number | null; spend_cum: number | null; source: "Actual" | "Simulated"; notes: string | null };
+export type WeeklyMetric = { id: string; week_ending: string; registrations_cum: number; identified_cum: number | null; spend_cum: number | null; source: "Actual" | "Simulated"; notes: string | null; reporting_owner: string | null; assigned_manager_id: string | null; status: "pending" | "approved" | "rejected"; submitted_by: string | null; approved_by: string | null; approved_at: string | null };
+export type WeeklySubmission = { id: string; week_ending: string; registrations_cum: number; spend_cum: number | null; reporting_owner: string; submitted_by: string; assigned_manager_id: string; status: "pending" | "approved" | "rejected"; created_at: string };
+export type ReportingManager = { id: string; label: string };
 export type CopilotAnswer = {
   conversation_id: string; reply: string; citations: { id: string; tool: string; args: Record<string, unknown>; provenance: "Source" | "Assumed" | "Simulated" }[];
   assumptions: string[]; missing_data: string[];
@@ -94,10 +96,12 @@ export const evaluateBet = (bet: string, value: number, value2: number | null) =
 
 export const thresholdsQuery = () => queryOptions({ queryKey: ["thresholds"], queryFn: async () => { const { data, error } = await db.from("plan_thresholds").select("*"); if (error) throw new Error(error.message); return (data ?? []) as Threshold[]; } });
 export const tasksQuery = () => queryOptions({ queryKey: ["tasks"], queryFn: async () => { const { data, error } = await db.from("tasks").select("*").order("due_date", { ascending: true, nullsFirst: false }); if (error) throw new Error(error.message); return (data ?? []) as Task[]; } });
-export const profilesQuery = () => queryOptions({ queryKey: ["profiles"], queryFn: async () => { const { data, error } = await db.from("profiles").select("id,email,full_name").order("email"); if (error) throw new Error(error.message); return (data ?? []) as Profile[]; } });
+export const profilesQuery = () => queryOptions({ queryKey: ["profiles"], queryFn: async () => { const { data, error } = await db.from("profiles").select("id,email,full_name,reporting_manager_id").order("email"); if (error) throw new Error(error.message); return (data ?? []) as Profile[]; } });
 export const proposalsQuery = () => queryOptions({ queryKey: ["proposals"], queryFn: async () => { const { data, error } = await db.from("ai_proposals").select("*").order("created_at", { ascending: false }).limit(50); if (error) throw new Error(error.message); return (data ?? []) as Proposal[]; } });
 export const activityQuery = () => queryOptions({ queryKey: ["activity"], queryFn: async () => { const { data, error } = await db.from("activity_log").select("id,at,actor_email,action,summary").order("at", { ascending: false }).limit(60); if (error) throw new Error(error.message); return (data ?? []) as Activity[]; } });
 export const weeklyQuery = () => queryOptions({ queryKey: ["weekly"], queryFn: async () => { const { data, error } = await db.from("weekly_metrics").select("*").order("week_ending"); if (error) throw new Error(error.message); return (data ?? []) as WeeklyMetric[]; } });
+export const weeklySubmissionsQuery = () => queryOptions({ queryKey: ["weekly_submissions"], queryFn: async () => { const { data, error } = await db.from("weekly_report_submissions").select("*").order("created_at", { ascending: false }); if (error) throw new Error(error.message); return (data ?? []) as WeeklySubmission[]; } });
+export const reportingManagersQuery = () => queryOptions({ queryKey: ["reporting_managers"], queryFn: () => call<ReportingManager[]>("list_reporting_managers") });
 export const userRolesQuery = () => queryOptions({ queryKey: ["user_roles"], queryFn: async () => { const { data, error } = await db.from("user_roles").select("user_id,role"); if (error) throw new Error(error.message); return (data ?? []) as { user_id: string; role: "admin" | "manager" | "member" }[]; } });
 export const planItemsQuery = () => queryOptions({ queryKey: ["plan_items_all"], queryFn: async () => { const { data, error } = await db.from("plan_items").select("id,name,kind").order("sort"); if (error) throw new Error(error.message); return (data ?? []) as { id: string; name: string; kind: string }[]; } });
 
@@ -109,8 +113,15 @@ export const approveProposal = (id: string) => call<{ proposal_id: string; task_
 export const rejectProposal = (id: string, reason?: string) => call<null>("reject_proposal", { p_id: id, p_reason: reason ?? null });
 export const createProposal = (kind: Proposal["kind"], title: string, payload: Record<string, unknown>, rationale: string) => call<string>("create_proposal", { p_kind: kind, p_title: title, p_payload: payload, p_rationale: rationale });
 export const setRole = (user: string, role: "admin" | "manager" | "member") => call<null>("admin_set_role", { p_user: user, p_role: role });
-export const upsertWeekly = (w: { week_ending: string; registrations_cum: number; identified_cum?: number | null; spend_cum?: number | null; source: "Actual" | "Simulated"; notes?: string | null }) =>
-  must(db.from("weekly_metrics").upsert(w, { onConflict: "week_ending" }));
+export const submitWeeklyReport = (w: { week_ending: string; registrations_cum: number; spend_cum?: number | null; manager_id?: string | null }) =>
+  call<{ id: string; status: "pending" | "approved" }>("submit_weekly_report", {
+    p_week_ending: w.week_ending, p_registrations_cum: w.registrations_cum,
+    p_spend_cum: w.spend_cum ?? null, p_manager: w.manager_id ?? null,
+  });
+export const decideWeeklyReport = (id: string, approve: boolean) =>
+  call<null>("decide_weekly_report", { p_id: id, p_approve: approve });
+export const setReportingManager = (user: string, manager: string | null) =>
+  call<null>("set_reporting_manager", { p_user: user, p_manager: manager });
 
 export async function askCopilot(message: string, conversationId: string | null): Promise<CopilotAnswer> {
   const { data, error } = await db.functions.invoke("copilot", { body: { message, conversation_id: conversationId } });
