@@ -4,7 +4,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { CheckCircle2, CircleDashed, Flag, XCircle } from "lucide-react";
 import { evaluateBet, gateStatusQuery, paceVsTargetQuery, thresholdsQuery, submitWeeklyReport, decideWeeklyReport, weeklyQuery, weeklySubmissionsQuery, reportingManagersQuery, type BetEval, type Gate, type Threshold } from "@/lib/api";
-import { canEdit, meQuery } from "@/lib/roles";
+import { meQuery } from "@/lib/roles";
 import { fmtNum, fmtPct } from "@/lib/format";
 import { InfoTip, PageHeader, Panel, ProvTag } from "@/components/zenith/ui";
 import { Button } from "@/components/ui/button";
@@ -151,7 +151,7 @@ function WeeklyInputs() {
   });
   const decision = useMutation({
     mutationFn: ({ id, approve }: { id: string; approve: boolean }) => decideWeeklyReport(id, approve),
-    onSuccess: () => { toast.success("Report decision saved"); for (const k of ["weekly", "gate_status", "pace_vs_target", "budget"]) qc.invalidateQueries({ queryKey: [k] }); },
+    onSuccess: () => { toast.success("Report decision saved"); for (const k of ["weekly", "weekly_submissions", "gate_status", "pace_vs_target", "budget"]) qc.invalidateQueries({ queryKey: [k] }); },
     onError: (e: Error) => toast.error(e.message),
   });
   const canSubmit = !!me;
@@ -181,7 +181,7 @@ function WeeklyInputs() {
           <Input className="w-44" type="number" placeholder="Registrations (cum.)" value={f.registrations_cum} onChange={(e) => setF({ ...f, registrations_cum: e.target.value })} />
           <Input className="w-44" type="number" placeholder="Spend (cum., ₹)" value={f.spend_cum} onChange={(e) => setF({ ...f, spend_cum: e.target.value })} />
           {me?.role === "member" && <Select value={f.manager_id} onValueChange={(v) => setF({ ...f, manager_id: v })}><SelectTrigger className="w-48"><SelectValue placeholder="Reporting manager" /></SelectTrigger><SelectContent>{(managers.data ?? []).map((m) => <SelectItem key={m.id} value={m.id}>{m.label}</SelectItem>)}</SelectContent></Select>}
-          <Button size="sm" disabled={!f.week_ending || !f.registrations_cum || (me?.role === "member" && !f.manager_id && !(me?.id && managers.data?.some((m) => m.id === me.id))) || save.isPending} onClick={() => save.mutate()}>{me?.role === "member" ? "Submit for approval" : "Add / update week"}</Button>
+          <Button size="sm" disabled={!f.week_ending || !f.registrations_cum || (me?.role === "member" && !f.manager_id) || save.isPending} onClick={() => save.mutate()}>{me?.role === "member" ? "Submit for approval" : "Add / update week"}</Button>
         </div>
       )}
       <p className="mt-3 text-xs text-muted-foreground">Only approved reports feed the forecast, gate status and budget. Reporting owner is captured automatically from the signed-in account.</p>
