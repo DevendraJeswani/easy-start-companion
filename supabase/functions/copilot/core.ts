@@ -76,7 +76,7 @@ export async function runCopilot(opts: {
   let final: string | undefined;
 
   for (let step = 0; step < MAX_STEPS; step++) {
-    const out = await llm.generate({ system: SYSTEM_PROMPT, messages, tools: TOOL_SPECS });
+    const out = await llm.generate({ system: `${SYSTEM_PROMPT}\n\nVERIFIED CALLER ROLE: ${role}. Answer permission questions for this role only.`, messages, tools: TOOL_SPECS });
     if (out.toolCalls?.length) {
       messages.push({ role: "assistant", text: out.text, toolCalls: out.toolCalls });
       const results = [];
@@ -102,7 +102,7 @@ export async function runCopilot(opts: {
   if (!parsed && final !== undefined) {
     // one repair attempt: ask the model to restate as the JSON contract
     messages.push({ role: "assistant", text: final }, { role: "user", text: 'Restate your answer as ONLY the JSON object {"reply","citations","assumptions","missing_data"}.' });
-    const fix = await llm.generate({ system: SYSTEM_PROMPT, messages, tools: [], json: true });
+    const fix = await llm.generate({ system: `${SYSTEM_PROMPT}\n\nVERIFIED CALLER ROLE: ${role}. Answer permission questions for this role only.`, messages, tools: [], json: true });
     parsed = extractJson(fix.text ?? "");
     if (!parsed) parsed = { reply: final, citations: [], assumptions: [], missing_data: [] };
   }
