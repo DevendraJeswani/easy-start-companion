@@ -146,7 +146,6 @@ function LayoutContent() {
         <div className="mt-4 flex gap-1">{TOUR_STEPS.map((item,i)=><div key={item.title} className={`h-1.5 flex-1 rounded-full ${i<=tourStep?"bg-primary":"bg-secondary"}`}/>)}</div>
         <div className="mt-4 flex items-center justify-between"><button type="button" onClick={finishTour} className="text-sm text-muted-foreground hover:text-foreground">Skip tour</button><div className="flex gap-2">{tourStep>0&&<button type="button" onClick={()=>goTourStep(tourStep-1)} className="rounded-lg border px-3 py-2 text-sm">Back</button>}{tourStep<TOUR_STEPS.length-1?<button type="button" onClick={()=>goTourStep(tourStep+1)} className="rounded-lg bg-primary px-3 py-2 text-sm text-primary-foreground">Next</button>:<button type="button" onClick={()=>{navigate({to:"/overview"});finishTour();}} className="rounded-lg bg-primary px-3 py-2 text-sm text-primary-foreground">Return to Overview</button>}</div></div>
       </div>}
-    </DatasetProvider>
   );
 }
 
