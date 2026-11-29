@@ -26,6 +26,19 @@ where status is null or status = '';
 create index if not exists weekly_metrics_status_week_idx on public.weekly_metrics(status, week_ending desc);
 create index if not exists weekly_metrics_assigned_manager_idx on public.weekly_metrics(assigned_manager_id, status);
 
+
+create or replace function public.list_reporting_managers()
+returns table(id uuid, label text) language sql stable security definer set search_path = public as $
+  select ranked.id, 'Demo Manager ' || ranked.n::text as label
+  from (
+    select p.id, row_number() over (order by p.email nulls last, p.id) as n
+    from public.profiles p
+    where exists (select 1 from public.user_roles r where r.user_id = p.id and r.role in ('manager','admin'))
+  ) ranked where ranked.n <= 5 order by ranked.n
+$;
+revoke execute on function public.list_reporting_managers() from public, anon;
+grant execute on function public.list_reporting_managers() to authenticated, service_role;
+
 -- Only admins can assign reporting managers. The selected person must have the manager role.
 create or replace function public.set_reporting_manager(p_user uuid, p_manager uuid)
 returns void language plpgsql security definer set search_path = public as $$
@@ -66,7 +79,7 @@ create index if not exists weekly_report_submissions_manager_status_idx
   on public.weekly_report_submissions(assigned_manager_id, status, created_at desc);
 
 create or replace function public.submit_weekly_report(
-  p_week_ending date, p_registrations_cum integer, p_spend_cum numeric default null
+  p_week_ending date, p_registrations_cum integer, p_spend_cum numeric default null, p_manager uuid default null
 ) returns jsonb language plpgsql security definer set search_path = public as $$
 declare v_role public.app_role; v_manager uuid; v_owner text; v_id uuid;
 begin
@@ -78,7 +91,8 @@ begin
     raise exception 'Enter a valid week, registration count and spend';
   end if;
   if v_role = 'member' then
-    if v_manager is null then raise exception 'Ask an admin to assign your reporting manager before submitting a report'; end if;
+    v_manager := coalesce(p_manager, v_manager);
+    if v_manager is null then raise exception 'Select your reporting manager before submitting a report'; end if;
     if not public.has_role(v_manager, 'manager') and not public.has_role(v_manager, 'admin') then
       raise exception 'Your assigned reporting manager is no longer active';
     end if;
@@ -154,10 +168,10 @@ create policy "role scoped weekly reads" on public.weekly_metrics for select to 
   );
 
 revoke execute on function public.set_reporting_manager(uuid, uuid) from public, anon;
-revoke execute on function public.submit_weekly_report(date, integer, numeric) from public, anon;
+revoke execute on function public.submit_weekly_report(date, integer, numeric, uuid) from public, anon;
 revoke execute on function public.decide_weekly_report(uuid, boolean) from public, anon;
 grant execute on function public.set_reporting_manager(uuid, uuid),
-  public.submit_weekly_report(date, integer, numeric),
+  public.submit_weekly_report(date, integer, numeric, uuid),
   public.decide_weekly_report(uuid, boolean) to authenticated, service_role;
 
 -- Only approved weekly submissions feed the forecast, gate status and budget.
