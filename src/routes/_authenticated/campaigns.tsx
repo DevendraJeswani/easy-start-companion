@@ -14,7 +14,6 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { useDataset } from "@/lib/dataset";
-import { planSummaryQuery } from "@/lib/metrics";
 
 export const Route = createFileRoute("/_authenticated/campaigns")({
   head: () => ({
@@ -38,7 +37,6 @@ const PRIORITY_LABEL: Record<Priority, string> = { scale: "Scale", fix: "Fix cos
 function CampaignsPage() {
   const { dataset } = useDataset();
   const m = useQuery(campaignMetricsQuery());
-  const plan = useQuery(planSummaryQuery());
   if (dataset === "2027") return <PlanCampaigns />;
   const [open, setOpen] = useState<CampaignRow | null>(null);
   if (m.isLoading) return <div className="p-8 text-muted-foreground">Loading campaigns…</div>;
