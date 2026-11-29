@@ -10,6 +10,8 @@ import { meQuery, type AppRole } from "@/lib/roles";
 import { DatasetProvider, useDataset } from "@/lib/dataset";
 import { PillToggle } from "@/components/zenith/ui";
 import { cn } from "@/lib/utils";
+import { AdminPreviewProvider, useAdminPreview, ADMIN_PREVIEW_KEY } from "@/components/zenith/admin-preview";
+import { FloatingCopilot } from "@/components/zenith/floating-copilot";
 
 
 export const Route = createFileRoute("/_authenticated")({
@@ -39,7 +41,7 @@ const ROLE_STYLE: Record<AppRole, string> = {
   member: "bg-secondary text-secondary-foreground",
 };
 
-function Layout() {
+function Layout() {\n  return <AdminPreviewProvider><DatasetProvider><LayoutContent /></DatasetProvider></AdminPreviewProvider>;\n}\n\nfunction LayoutContent() {\n  const { isPreview } = useAdminPreview();
   const [collapsed, setCollapsed] = useState(false);
   const [tourOpen, setTourOpen] = useState(false);
   const [tourStep, setTourStep] = useState(0);
@@ -67,7 +69,7 @@ function Layout() {
   }
 
   async function signOut() {
-    await qc.cancelQueries();
+    sessionStorage.removeItem(ADMIN_PREVIEW_KEY);\n    await qc.cancelQueries();
     qc.clear();
     await supabase.auth.signOut();
     navigate({ to: "/auth", replace: true });
@@ -82,7 +84,7 @@ function Layout() {
             {!collapsed && <span className="truncate font-semibold">ZENITH Growth</span>}
           </div>
           <nav className="mt-4 flex flex-1 flex-col gap-1 px-2">
-            {NAV.filter((n) => !n.admin || me?.role === "admin").map((n) => {
+            {NAV.map((n) => {
               const active = path.startsWith(n.to);
               return (
                 <Link
@@ -120,7 +122,7 @@ function Layout() {
                 <div className="text-right">
                   <div className="text-sm font-medium text-foreground">{me.email}</div>
                 </div>
-                <span className={cn("rounded-full px-3 py-1 text-xs font-semibold capitalize", ROLE_STYLE[me.role])}>{me.role}</span>
+                <span className={cn("rounded-full px-3 py-1 text-xs font-semibold", ROLE_STYLE[isPreview ? "admin" : me.role])}>{isPreview ? "Admin Preview" : me.role}</span>
                 <div className="grid h-9 w-9 place-items-center rounded-full bg-secondary text-sm font-semibold uppercase text-secondary-foreground">{me.email.slice(0, 1)}</div>
               </div>
             )}
@@ -130,7 +132,7 @@ function Layout() {
           </main>
         </div>
       </div>
-      {tourOpen && <div className="fixed bottom-5 right-5 z-50 w-[min(440px,calc(100vw-2rem))] rounded-2xl border bg-card p-5 shadow-2xl">
+      <FloatingCopilot />\n      {tourOpen && <div className="fixed bottom-5 right-5 z-50 w-[min(440px,calc(100vw-2rem))] rounded-2xl border bg-card p-5 shadow-2xl">
         <div className="mb-2 flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-primary"><Compass className="h-4 w-4" /> Guided tour <span className="ml-auto text-muted-foreground">{tourStep + 1} of {TOUR_STEPS.length}</span></div>
         <h2 className="text-xl font-bold">{TOUR_STEPS[tourStep]!.title}</h2>
         <p className="mt-2 text-sm leading-6 text-muted-foreground">{TOUR_STEPS[tourStep]!.description}</p>
