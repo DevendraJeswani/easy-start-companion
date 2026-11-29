@@ -201,7 +201,7 @@ begin
   return jsonb_build_object('basis', 'Actual % uses approved weekly registrations; 2027 inputs are pending until approved', 'as_of', as_of, 'gates', out);
 end $$;
 
-create or replace function public.get_budget() returns jsonb language plpgsql stable set search_path = public as $$
+create or replace function public.get_budget() returns jsonb language plpgsql stable security definer set search_path = public as $
 declare ev public.plan_event; alloc numeric; spent numeric; sp25 jsonb;
 begin
   select * into ev from public.plan_event limit 1;
