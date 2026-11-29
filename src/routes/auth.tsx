@@ -1,11 +1,10 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { toast } from "sonner";
-import { ShieldCheck, Briefcase, Eye, Loader2 } from "lucide-react";
+import { Eye, Loader2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useServerFn } from "@tanstack/react-start";
 import { prepareDemoAccount } from "@/lib/demo.functions";
-import type { AppRole } from "@/lib/roles";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -24,7 +23,7 @@ export const Route = createFileRoute("/auth")({
   component: AuthPage,
 });
 
-const DEMOS: { role: AppRole; label: string; email: string; icon: typeof Eye; blurb: string }[] = [
+const DEMOS: { role: "member"; label: string; email: string; icon: typeof Eye; blurb: string }[] = [
   { role: "admin", label: "Sign in as Admin", email: "admin@zenith.demo", icon: ShieldCheck, blurb: "Everything, plus data, users and targets" },
   { role: "manager", label: "Sign in as Manager", email: "manager@zenith.demo", icon: Briefcase, blurb: "Runs campaigns, tasks and approvals" },
   { role: "member", label: "Sign in as Member", email: "member@zenith.demo", icon: Eye, blurb: "Read-only, can ask the assistant" },
