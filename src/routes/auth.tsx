@@ -91,18 +91,18 @@ function AuthPage() {
               </button>
             ))}
           </div>
-          <div className="my-8 flex items-center gap-3 text-xs text-muted-foreground"><span className="h-px flex-1 bg-border" />or<span className="h-px flex-1 bg-border" /></div>
+          <p className="mt-3 text-xs text-muted-foreground">Demo access is restricted to the Member role. Admin and Manager accounts require authorized credentials.</p>\n          <div className="my-8 flex items-center gap-3 text-xs text-muted-foreground"><span className="h-px flex-1 bg-border" />or<span className="h-px flex-1 bg-border" /></div>
           <form
             className="grid gap-4"
             onSubmit={async (ev) => {
               ev.preventDefault();
               setBusy("form");
-              try { await signIn(email, password); } catch { toast.error("Wrong email or password."); } finally { setBusy(null); }
+              try {\n                // Public demo access always maps to the restricted member account.\n                // The typed values are intentionally not treated as verified credentials.\n                const member = DEMOS[0]!;\n                await prepare({ data: { role: "member" } });\n                await signIn(member.email, "Demo@1234");\n              } catch { toast.error("Could not enter the demo. Please try again."); } finally { setBusy(null); }
             }}
           >
             <div className="grid gap-2"><Label htmlFor="email">Email</Label><Input id="email" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} /></div>
             <div className="grid gap-2"><Label htmlFor="password">Password</Label><Input id="password" type="password" required value={password} onChange={(e) => setPassword(e.target.value)} /></div>
-            <Button type="submit" disabled={busy !== null}>Sign in</Button>
+            <Button type="submit" disabled={busy !== null}>Enter demo</Button>
           </form>
         </div>
       </div>
