@@ -97,7 +97,7 @@ function AuthPage() {
           </div>
           <div className="my-8 flex items-center gap-3 text-xs text-muted-foreground"><span className="h-px flex-1 bg-border" />or<span className="h-px flex-1 bg-border" /></div>
           <form className="grid gap-4" onSubmit={async (ev) => {
-            ev.preventDefault(); setBusy("form");
+            ev.preventDefault(); sessionStorage.removeItem(ADMIN_PREVIEW_KEY); setBusy("form");
             try { await signIn(email, password); }
             catch { toast.error("Could not sign in. Check your account credentials."); }
             finally { setBusy(null); }
