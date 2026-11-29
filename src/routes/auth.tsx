@@ -1,7 +1,7 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { toast } from "sonner";
-import { Eye, Loader2, ShieldCheck, BriefcaseBusiness } from "lucide-react";
+import { Eye, Loader2, ShieldCheck, Briefcase } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useServerFn } from "@tanstack/react-start";
 import { prepareDemoAccount } from "@/lib/demo.functions";
@@ -25,7 +25,7 @@ export const Route = createFileRoute("/auth")({
 });
 
 const DEMOS = [
-  { role: "manager" as const, label: "Continue as Demo Manager", email: "manager@zenith.demo", icon: BriefcaseBusiness, blurb: "Explore team execution, weekly reports and manager approvals" },
+  { role: "manager" as const, label: "Continue as Demo Manager", email: "manager@zenith.demo", icon: Briefcase, blurb: "Explore team execution, weekly reports and manager approvals" },
   { role: "member" as const, label: "Continue as Demo Member", email: "member@zenith.demo", icon: Eye, blurb: "Explore the demo with limited access" },
 ];
 
