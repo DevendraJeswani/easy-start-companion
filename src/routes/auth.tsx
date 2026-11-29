@@ -105,7 +105,7 @@ function AuthPage() {
           >
             <div className="grid gap-2"><Label htmlFor="email">Email</Label><Input id="email" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} /></div>
             <div className="grid gap-2"><Label htmlFor="password">Password</Label><Input id="password" type="password" required value={password} onChange={(e) => setPassword(e.target.value)} /></div>
-            <Button type="submit" disabled={busy !== null}>Enter demo</Button>
+            <div className="grid gap-2"><Button type="submit" disabled={busy !== null}>Enter demo</Button><Button type="button" variant="outline" disabled={busy !== null} onClick={async () => { setBusy("account"); try { await signIn(email, password); } catch { toast.error("Could not sign in. Check your account credentials."); } finally { setBusy(null); } }}>Sign in with account</Button></div>
           </form>
         </div>
       </div>
