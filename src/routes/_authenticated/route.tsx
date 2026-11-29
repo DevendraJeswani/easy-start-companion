@@ -89,7 +89,7 @@ function LayoutContent() {
             {!collapsed && <span className="truncate font-semibold">ZENITH Growth</span>}
           </div>
           <nav className="mt-4 flex flex-1 flex-col gap-1 px-2">
-            {NAV.map((n) => {
+            {NAV.filter((n) => !n.admin || me?.role === "admin" || isPreview).map((n) => {
               const active = path.startsWith(n.to);
               return (
                 <Link
