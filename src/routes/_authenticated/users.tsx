@@ -47,6 +47,7 @@ function UsersPage() {
   const reviewRequest = useMutation({ mutationFn: ({ id, status }: { id: string; status: "approved" | "rejected" }) => reviewAdminAccessRequest(id, status, me!.id), onSuccess: () => { toast.success("Access request updated"); qc.invalidateQueries({ queryKey: ["admin_access_requests"] }); }, onError: (e: Error) => toast.error(e.message) });
 
   if (!me) return <div className="p-8 text-sm text-muted-foreground">Loading users…</div>;
+  if (me.role !== "admin" && !isPreview) return <div className="mx-auto max-w-xl py-24 text-center"><h1 className="text-2xl font-bold">Admins only</h1><p className="mt-2 text-muted-foreground">Open Admin Preview to explore this panel.</p></div>;
 
   const previewProfiles = [
     { id: "preview-admin", email: "admin@zenith.demo", full_name: "Demo Admin", reporting_manager_id: null },
