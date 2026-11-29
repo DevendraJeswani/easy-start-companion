@@ -14,6 +14,7 @@ create index if not exists admin_access_requests_status_requested
 alter table public.admin_access_requests enable row level security;
 revoke all on public.admin_access_requests from anon, authenticated;
 grant select, update on public.admin_access_requests to authenticated;
+grant all on public.admin_access_requests to service_role;
 drop policy if exists "admins read admin access requests" on public.admin_access_requests;
 create policy "admins read admin access requests" on public.admin_access_requests
   for select to authenticated using (public.has_role(auth.uid(), 'admin'));
