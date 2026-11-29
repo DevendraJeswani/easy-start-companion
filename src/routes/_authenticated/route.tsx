@@ -127,14 +127,15 @@ function Layout() {
       <Dialog open={tourOpen} onOpenChange={(open) => { if (!open) finishTour(); }}>
         <DialogContent className="sm:max-w-lg">
           <DialogHeader>
-            <div className="mb-2 flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-primary"><Compass className="h-4 w-4" /> Quick walkthrough <span className="ml-auto text-muted-foreground">{tourStep + 1} of 5</span></div>
+            <div className="mb-2 flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-primary"><Compass className="h-4 w-4" /> Quick walkthrough <span className="ml-auto text-muted-foreground">{tourStep + 1} of {TOUR_STEPS.length}</span></div>
             <DialogTitle className="text-2xl">{TOUR_STEPS[tourStep]!.title}</DialogTitle>
             <DialogDescription className="text-sm leading-6">{TOUR_STEPS[tourStep]!.description}</DialogDescription>
           </DialogHeader>
+          {tourStep === 3 && me && <div className="rounded-lg border p-3 text-sm"><strong>Your permissions ({me.role})</strong><p className="mt-1">{me.role === "admin" ? "Data: edit historical rows, import and reset. Users: assign roles and reporting managers. Gates: edit reports directly." : me.role === "manager" ? "Gates: submit and correct recent reports, approve assigned member submissions. Tasks: manage execution and eligible AI proposals. Historical edits and user management require an admin." : "Gates: submit reports for your assigned manager to approve. Tasks: update your assigned task status. Historical data, official metrics and budgets cannot be edited directly."}</p></div>}
           <div className="flex gap-1.5">{TOUR_STEPS.map((item, i) => <div key={item.title} className={`h-1.5 flex-1 rounded-full ${i <= tourStep ? "bg-primary" : "bg-secondary"}`} />)}</div>
           <DialogFooter className="flex-row items-center justify-between sm:justify-between">
             <button type="button" onClick={finishTour} className="text-sm text-muted-foreground hover:text-foreground">Skip tour</button>
-            <div className="flex gap-2">{tourStep > 0 && <button type="button" onClick={() => setTourStep((v) => v - 1)} className="rounded-lg border px-3 py-2 text-sm"><ChevronLeft className="mr-1 inline h-4 w-4" />Back</button>}{tourStep < 4 ? <button type="button" onClick={() => setTourStep((v) => v + 1)} className="rounded-lg bg-primary px-3 py-2 text-sm text-primary-foreground">Next<ChevronRight className="ml-1 inline h-4 w-4" /></button> : <button type="button" onClick={finishTour} className="rounded-lg bg-primary px-3 py-2 text-sm text-primary-foreground">Get started</button>}</div>
+            <div className="flex gap-2">{tourStep > 0 && <button type="button" onClick={() => setTourStep((v) => v - 1)} className="rounded-lg border px-3 py-2 text-sm"><ChevronLeft className="mr-1 inline h-4 w-4" />Back</button>}{tourStep < TOUR_STEPS.length - 1 ? <button type="button" onClick={() => setTourStep((v) => v + 1)} className="rounded-lg bg-primary px-3 py-2 text-sm text-primary-foreground">Next<ChevronRight className="ml-1 inline h-4 w-4" /></button> : <button type="button" onClick={finishTour} className="rounded-lg bg-primary px-3 py-2 text-sm text-primary-foreground">Get started</button>}</div>
           </DialogFooter>
         </DialogContent>
       </Dialog>
