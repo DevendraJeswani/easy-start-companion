@@ -24,6 +24,24 @@ export const NOT_IN_DATA: Record<string, string> = {
 };
 
 export const TOOLS: Record<string, Tool> = {
+  get_role_permissions: {
+    provenance: "Source",
+    spec: { name: "get_role_permissions", description: "Return the signed-in user's effective application permissions. Use for questions about what the current user can view, edit, approve, import, reset or administer. These are enforced application rules, not historical activity.", parameters: { type: "object", properties: {} } },
+    run: (_a, c) => {
+      const common = ["View campaign dashboards and historical source metrics", "Ask the AI assistant questions about data available to their role"];
+      const permissions = c.role === "admin"
+        ? [...common, "Edit historical source data with a required reason and audit record", "Import or reset datasets", "Manage users, roles and reporting-manager assignments", "Edit targets, budget and thresholds", "Review and approve/reject reporting submissions"]
+        : c.role === "manager"
+        ? [...common, "Manage campaign execution tasks", "Submit or correct recent weekly reporting entries within the permitted window", "Approve/reject submissions assigned to this manager", "Confirm eligible AI-proposed tasks and budget actions"]
+        : [...common, "Update the status of tasks assigned to this member", "Submit weekly reports to the assigned reporting manager for approval"];
+      const restricted = c.role === "admin"
+        ? []
+        : c.role === "manager"
+        ? ["Edit historical source records", "Import or reset datasets", "Change user roles or reporting-manager assignments"]
+        : ["Edit historical source records", "Edit official weekly metrics directly", "Approve reports or AI proposals", "Manage users, budgets or targets"];
+      return { role: c.role, permissions, restricted, note: c.role === "member" ? "Weekly reports remain pending and do not affect official forecasts until approved by the assigned manager." : c.role === "manager" ? "Historical source-data corrections are admin-only." : "Historical edits must retain before/after values, editor, timestamp and reason." };
+    },
+  },
   get_funnel: {
     provenance: "Source",
     spec: { name: "get_funnel", description: "2025 funnel: reach, identified, registered, confirmed, attended, step conversions, show-up (confirmed people who attended ÷ confirmed), biggest leak, engagement-vs-show-up, spend timing. Optional campaign filter and as-of date.",
