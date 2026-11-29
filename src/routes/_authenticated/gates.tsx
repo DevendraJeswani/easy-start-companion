@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { toast } from "sonner";
 import { CheckCircle2, CircleDashed, Flag, XCircle } from "lucide-react";
-import { evaluateBet, gateStatusQuery, paceVsTargetQuery, thresholdsQuery, submitWeeklyReport, decideWeeklyReport, weeklyQuery, weeklySubmissionsQuery, reportingManagersQuery, type BetEval, type Gate, type Threshold } from "@/lib/api";
+import { evaluateBet, gateStatusQuery, paceVsTargetQuery, thresholdsQuery, submitWeeklyReport, decideWeeklyReport, weeklyQuery, weeklySubmissionsQuery, type BetEval, type Gate, type Threshold } from "@/lib/api";
 import { meQuery } from "@/lib/roles";
 import { fmtNum, fmtPct } from "@/lib/format";
 import { InfoTip, PageHeader, Panel, ProvTag } from "@/components/zenith/ui";
@@ -138,14 +138,13 @@ function WeeklyInputs() {
   const { data: me } = useQuery(meQuery());
   const w = useQuery(weeklyQuery());
   const submissions = useQuery(weeklySubmissionsQuery());
-  const managers = useQuery(reportingManagersQuery());
-  const [f, setF] = useState({ week_ending: "", registrations_cum: "", spend_cum: "", manager_id: "" });
+  const [f, setF] = useState({ week_ending: "", registrations_cum: "", spend_cum: "" });
   const save = useMutation({
-    mutationFn: () => submitWeeklyReport({ week_ending: f.week_ending, registrations_cum: Number(f.registrations_cum), spend_cum: f.spend_cum ? Number(f.spend_cum) : null, manager_id: f.manager_id || null }),
+    mutationFn: () => submitWeeklyReport({ week_ending: f.week_ending, registrations_cum: Number(f.registrations_cum), spend_cum: f.spend_cum ? Number(f.spend_cum) : null }),
     onSuccess: (result) => {
       toast.success(result.status === "pending" ? "Report sent to your reporting manager for approval" : "Weekly report saved");
       for (const k of ["weekly", "weekly_submissions", "gate_status", "pace_vs_target", "budget"]) qc.invalidateQueries({ queryKey: [k] });
-      setF({ week_ending: "", registrations_cum: "", spend_cum: "", manager_id: "" });
+      setF({ week_ending: "", registrations_cum: "", spend_cum: "" });
     },
     onError: (e: Error) => toast.error(e.message),
   });
@@ -161,7 +160,7 @@ function WeeklyInputs() {
   return (
     <Panel title="Weekly campaign reporting (2027)" action={<ProvTag kind="Simulated" />}>
       {canSubmit && <div className="mb-4 rounded-xl border bg-secondary/30 p-3 text-xs text-muted-foreground">
-        {me?.role === "admin" ? "Admin: can correct any reporting week, including historical entries." : me?.role === "manager" ? "Manager: can submit reports and correct recent weeks. Historical corrections are reserved for admins." : "Member: submit a report for your assigned reporting manager. It will not affect forecasts until approved."}
+        {me?.role === "admin" ? "Admin: can correct any reporting week, including historical entries." : me?.role === "manager" ? "Manager: can submit reports and correct recent weeks. Historical corrections are reserved for admins." : "Member: submit a report for your admin-assigned reporting manager. You cannot choose or change your approver. It will not affect forecasts until approved. If no manager is assigned, ask an admin to assign one in User Management."}
       </div>}
       {me?.role === "member" && mySubmissions.length > 0 && <div className="mb-5 rounded-xl border p-4"><div className="mb-2 font-semibold">My submitted reports</div>{mySubmissions.map((r) => <div key={r.id} className="flex justify-between gap-3 border-t py-2 text-sm"><span>{r.week_ending} · {fmtNum(r.registrations_cum)} registrations</span><span className={r.status === "approved" ? "text-success" : r.status === "pending" ? "text-warning" : "text-muted-foreground"}>{r.status}</span></div>)}</div>}
       {pending.length > 0 && <div className="mb-5 rounded-xl border p-4">
@@ -180,8 +179,7 @@ function WeeklyInputs() {
           <Input className="w-44" type="date" value={f.week_ending} onChange={(e) => setF({ ...f, week_ending: e.target.value })} />
           <Input className="w-44" type="number" placeholder="Registrations (cum.)" value={f.registrations_cum} onChange={(e) => setF({ ...f, registrations_cum: e.target.value })} />
           <Input className="w-44" type="number" placeholder="Spend (cum., ₹)" value={f.spend_cum} onChange={(e) => setF({ ...f, spend_cum: e.target.value })} />
-          {me?.role === "member" && <Select value={f.manager_id} onValueChange={(v) => setF({ ...f, manager_id: v })}><SelectTrigger className="w-48"><SelectValue placeholder="Reporting manager" /></SelectTrigger><SelectContent>{(managers.data ?? []).map((m) => <SelectItem key={m.id} value={m.id}>{m.label}</SelectItem>)}</SelectContent></Select>}
-          <Button size="sm" disabled={!f.week_ending || !f.registrations_cum || (me?.role === "member" && !f.manager_id) || save.isPending} onClick={() => save.mutate()}>{me?.role === "member" ? "Submit for approval" : "Add / update week"}</Button>
+          <Button size="sm" disabled={!f.week_ending || !f.registrations_cum || save.isPending} onClick={() => save.mutate()}>{me?.role === "member" ? "Submit for approval" : "Add / update week"}</Button>
         </div>
       )}
       <p className="mt-3 text-xs text-muted-foreground">Only approved reports feed the forecast, gate status and budget. Reporting owner is captured automatically from the signed-in account.</p>
