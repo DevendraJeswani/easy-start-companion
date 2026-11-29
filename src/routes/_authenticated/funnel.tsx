@@ -156,7 +156,6 @@ function PlanFunnel({ target, summary }: { target: number | null; summary: impor
   const attendanceRate = summary.registered > 0 ? summary.attended / summary.registered : 0;
   const confirmedRate = summary.registered > 0 ? summary.confirmed / summary.registered : 0;
   const registered = target && attendanceRate > 0 ? target / attendanceRate : null;
-  const identifiedRate = summary.reach > 0 ? summary.identified / summary.reach : 0;
   const identified = registered && summary.registered > 0 ? registered * (summary.identified / summary.registered) : null;
   const confirmed = registered !== null ? registered * confirmedRate : null;
   const stages = [
