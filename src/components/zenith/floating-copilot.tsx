@@ -18,7 +18,7 @@ export function FloatingCopilot() {
   const [messages, setMessages] = useState<Message[]>([]);
   const [hydrated, setHydrated] = useState(false);
   const end = useRef<HTMLDivElement>(null);
-  const saved = useQuery(conversationQuery(conversation));
+  const saved = useQuery(conversationQuery(open ? conversation : null));
   const { data: me } = useQuery(meQuery());
 
   useEffect(() => {
