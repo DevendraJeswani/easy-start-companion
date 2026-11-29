@@ -40,7 +40,7 @@ function AuthPage() {
     navigate({ to: "/overview", replace: true });
   }
 
-  async function demo(role: AppRole, e: string) {
+  async function demo(role: "member", e: string) {
     setBusy(role);
     try {
       await prepare({ data: { role } });
@@ -94,7 +94,13 @@ function AuthPage() {
             onSubmit={async (ev) => {
               ev.preventDefault();
               setBusy("form");
-              try {\n                // Public demo access always maps to the restricted member account.\n                // The typed values are intentionally not treated as verified credentials.\n                const member = DEMOS[0]!;\n                await prepare({ data: { role: "member" } });\n                await signIn(member.email, "Demo@1234");\n              } catch { toast.error("Could not enter the demo. Please try again."); } finally { setBusy(null); }
+              try {
+                // Public demo access always maps to the restricted member account.
+                // The typed values are intentionally not treated as verified credentials.
+                const member = DEMOS[0]!;
+                await prepare({ data: { role: "member" } });
+                await signIn(member.email, "Demo@1234");
+              } catch { toast.error("Could not enter the demo. Please try again."); } finally { setBusy(null); }
             }}
           >
             <div className="grid gap-2"><Label htmlFor="email">Email</Label><Input id="email" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} /></div>
