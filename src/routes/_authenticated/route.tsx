@@ -10,7 +10,7 @@ import { meQuery, type AppRole } from "@/lib/roles";
 import { DatasetProvider, useDataset } from "@/lib/dataset";
 import { PillToggle } from "@/components/zenith/ui";
 import { cn } from "@/lib/utils";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+
 
 export const Route = createFileRoute("/_authenticated")({
   ssr: false,
@@ -53,6 +53,12 @@ function Layout() {
     const key = `zenith.tour.completed.${me.id}`;
     if (localStorage.getItem(key) !== "true") setTourOpen(true);
   }, [me?.id]);
+
+  function goTourStep(next: number) {
+    const step = TOUR_STEPS[next];
+    if (step?.to) navigate({ to: step.to as never });
+    setTourStep(next);
+  }
 
   function finishTour() {
     if (me?.id) localStorage.setItem(`zenith.tour.completed.${me.id}`, "true");
@@ -124,21 +130,14 @@ function Layout() {
           </main>
         </div>
       </div>
-      <Dialog open={tourOpen} onOpenChange={(open) => { if (!open) finishTour(); }}>
-        <DialogContent className="sm:max-w-lg">
-          <DialogHeader>
-            <div className="mb-2 flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-primary"><Compass className="h-4 w-4" /> Quick walkthrough <span className="ml-auto text-muted-foreground">{tourStep + 1} of {TOUR_STEPS.length}</span></div>
-            <DialogTitle className="text-2xl">{TOUR_STEPS[tourStep]!.title}</DialogTitle>
-            <DialogDescription className="text-sm leading-6">{TOUR_STEPS[tourStep]!.description}</DialogDescription>
-          </DialogHeader>
-          {tourStep === 3 && me && <div className="rounded-lg border p-3 text-sm"><strong>Your permissions ({me.role})</strong><p className="mt-1">{me.role === "admin" ? "Data: edit historical rows, import and reset. Users: assign roles and reporting managers. Gates: edit reports directly." : me.role === "manager" ? "Gates: submit and correct recent reports, approve assigned member submissions. Tasks: manage execution and eligible AI proposals. Historical edits and user management require an admin." : "Gates: submit reports for your assigned manager to approve. Tasks: update your assigned task status. Historical data, official metrics and budgets cannot be edited directly."}</p></div>}
-          <div className="flex gap-1.5">{TOUR_STEPS.map((item, i) => <div key={item.title} className={`h-1.5 flex-1 rounded-full ${i <= tourStep ? "bg-primary" : "bg-secondary"}`} />)}</div>
-          <DialogFooter className="flex-row items-center justify-between sm:justify-between">
-            <button type="button" onClick={finishTour} className="text-sm text-muted-foreground hover:text-foreground">Skip tour</button>
-            <div className="flex gap-2">{tourStep > 0 && <button type="button" onClick={() => setTourStep((v) => v - 1)} className="rounded-lg border px-3 py-2 text-sm"><ChevronLeft className="mr-1 inline h-4 w-4" />Back</button>}{tourStep < TOUR_STEPS.length - 1 ? <button type="button" onClick={() => setTourStep((v) => v + 1)} className="rounded-lg bg-primary px-3 py-2 text-sm text-primary-foreground">Next<ChevronRight className="ml-1 inline h-4 w-4" /></button> : <button type="button" onClick={finishTour} className="rounded-lg bg-primary px-3 py-2 text-sm text-primary-foreground">Get started</button>}</div>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      {tourOpen && <div className="fixed bottom-5 right-5 z-50 w-[min(440px,calc(100vw-2rem))] rounded-2xl border bg-card p-5 shadow-2xl">
+        <div className="mb-2 flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-primary"><Compass className="h-4 w-4" /> Guided tour <span className="ml-auto text-muted-foreground">{tourStep + 1} of {TOUR_STEPS.length}</span></div>
+        <h2 className="text-xl font-bold">{TOUR_STEPS[tourStep]!.title}</h2>
+        <p className="mt-2 text-sm leading-6 text-muted-foreground">{TOUR_STEPS[tourStep]!.description}</p>
+        {tourStep === 5 && me && <div className="mt-3 rounded-lg border p-3 text-sm"><strong>Your permissions ({me.role})</strong><p className="mt-1">{me.role === "admin" ? "You can manage users, import and correct historical source data, manage targets and review all proposals." : me.role === "manager" ? "You can manage team execution, approve assigned reports and review eligible AI proposals. Historical source corrections and user management require an Admin." : "You can update assigned tasks and submit weekly reports for approval. You cannot edit historical source data, targets or approve proposals."}</p></div>}
+        <div className="mt-4 flex gap-1">{TOUR_STEPS.map((item,i)=><div key={item.title} className={`h-1.5 flex-1 rounded-full ${i<=tourStep?"bg-primary":"bg-secondary"}`}/>)}</div>
+        <div className="mt-4 flex items-center justify-between"><button type="button" onClick={finishTour} className="text-sm text-muted-foreground hover:text-foreground">Skip tour</button><div className="flex gap-2">{tourStep>0&&<button type="button" onClick={()=>goTourStep(tourStep-1)} className="rounded-lg border px-3 py-2 text-sm">Back</button>}{tourStep<TOUR_STEPS.length-1?<button type="button" onClick={()=>goTourStep(tourStep+1)} className="rounded-lg bg-primary px-3 py-2 text-sm text-primary-foreground">Next</button>:<button type="button" onClick={()=>{navigate({to:"/overview"});finishTour();}} className="rounded-lg bg-primary px-3 py-2 text-sm text-primary-foreground">Return to Overview</button>}</div></div>
+      </div>}
     </DatasetProvider>
   );
 }
@@ -159,9 +158,10 @@ function DatasetSwitch() {
 
 
 const TOUR_STEPS = [
-  { title: "Welcome to ZENITH", description: "Your growth command center. Use the switch at the top to move between 2025 actuals and the 2027 plan." },
-  { title: "Overview and Funnel", description: "Start with headline KPIs, targets and budget. The Funnel page shows how people move from reach and identification through registration, confirmation and attendance." },
-  { title: "Campaigns", description: "Compare campaigns by spend, registrations, attendance and efficiency. Open a campaign to investigate its performance." },
-  { title: "Gates & Decisions", description: "Track progress against registration targets. Submit weekly figures here; member submissions go to the assigned reporting manager for approval." },
-  { title: "AI Assistant and Tasks", description: "Ask business questions, explore recommendations, manage tasks and review activity. Your available actions depend on your role." },
+  { title: "Welcome to ZENITH", description: "Start at Overview. Switch between 2025 historical actuals and the 2027 forward plan.", to: "/overview" },
+  { title: "Funnel", description: "Inspect reach, identification, registration, confirmation and attendance. Use this to find conversion drop-offs.", to: "/funnel" },
+  { title: "Campaigns", description: "Compare historical channel performance or review planned 2027 allocations and simulate budget changes.", to: "/campaigns" },
+  { title: "Tasks and AI proposals", description: "Track execution owners and deadlines. Managers and Admins review AI proposals before an action is applied.", to: "/tasks" },
+  { title: "Gates and decisions", description: "Monitor registration pace, targets and weekly reports. Member submissions require manager approval.", to: "/gates" },
+  { title: "AI Assistant", description: "Ask questions about evidence, diagnose performance and request recommendations. The AI can draft actions, but it cannot bypass your permissions.", to: "/assistant" },
 ];

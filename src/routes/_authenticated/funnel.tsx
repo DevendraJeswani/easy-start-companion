@@ -4,6 +4,7 @@ import { CartesianGrid, Line, LineChart, ReferenceLine, ResponsiveContainer, Too
 import { AlertTriangle } from "lucide-react";
 import { campaignMetricsQuery, funnelQuery, paceCurveQuery } from "@/lib/api";
 import { planSummaryQuery } from "@/lib/metrics";
+import { useDataset } from "@/lib/dataset";
 import { fmtINR, fmtNum, fmtPct } from "@/lib/format";
 import { InfoTip, PageHeader, Panel, ProvTag } from "@/components/zenith/ui";
 
@@ -33,6 +34,7 @@ function Bar({ label, value, max, sub, tone = "primary" }: { label: string; valu
 }
 
 function FunnelPage() {
+  const { dataset } = useDataset();
   const f = useQuery(funnelQuery());
   const camps = useQuery(campaignMetricsQuery());
   const curve = useQuery(paceCurveQuery());
@@ -58,6 +60,7 @@ function FunnelPage() {
 
   const chart = (curve.data ?? []).filter((r) => r.days_before <= 60).map((r) => ({ n: r.days_before, pct: r.pct }));
   const leakStep = d.biggest_leak.step;
+  if (dataset === "2027") return <PlanFunnel target={target} summary={s} />;
 
   return (
     <div className="mx-auto max-w-7xl space-y-6">
@@ -147,4 +150,27 @@ function FunnelPage() {
       <p className="text-xs text-muted-foreground">Not in the data: {d.not_in_data.join(", ")}. The app does not guess these.</p>
     </div>
   );
+}
+
+function PlanFunnel({ target, summary }: { target: number | null; summary: import("@/lib/metrics").Summary }) {
+  const attendanceRate = summary.registered > 0 ? summary.attended / summary.registered : 0;
+  const confirmedRate = summary.registered > 0 ? summary.confirmed / summary.registered : 0;
+  const registered = target && attendanceRate > 0 ? target / attendanceRate : null;
+  const identified = registered && summary.registered > 0 ? registered * (summary.identified / summary.registered) : null;
+  const confirmed = registered !== null ? registered * confirmedRate : null;
+  const stages = [
+    ["Identified", identified], ["Registered", registered], ["Confirmed", confirmed], ["Target attendees", target],
+  ] as const;
+  return <div className="mx-auto max-w-7xl space-y-6">
+    <PageHeader title="Funnel · 2027 plan" subtitle="Forward-looking funnel derived from the 2027 expected attendee target and 2025 observed conversion rates. All 2027 values are Simulated." />
+    <Panel title="2027 target funnel" action={<ProvTag kind="Simulated" />}>
+      {!target || !registered ? <p className="text-sm text-muted-foreground">A 2027 attendee target and usable 2025 conversion data are required to calculate this funnel.</p> :
+        <div className="grid gap-3 md:grid-cols-4">{stages.map(([label,value])=><div key={label} className="rounded-xl bg-secondary/50 p-4"><div className="text-xs text-muted-foreground">{label}</div><div className="mt-1 text-2xl font-bold">{fmtNum(value ?? 0)}</div></div>)}</div>}
+      <p className="mt-3 text-xs text-muted-foreground">Calculated by working backwards from the target attendee count using the historical registration-to-attendance and registration-to-confirmation rates. This is a planning estimate, not observed 2027 performance.</p>
+    </Panel>
+    <Panel title="Historical conversion assumptions" action={<ProvTag kind="Source" />}>
+      <div className="grid gap-3 md:grid-cols-3"><div className="rounded-xl border p-3"><div className="text-xs text-muted-foreground">Identified → registered</div><b>{fmtPct(summary.identified > 0 ? summary.registered / summary.identified * 100 : null)}</b></div><div className="rounded-xl border p-3"><div className="text-xs text-muted-foreground">Registered → confirmed</div><b>{fmtPct(summary.registered > 0 ? summary.confirmed / summary.registered * 100 : null)}</b></div><div className="rounded-xl border p-3"><div className="text-xs text-muted-foreground">Registered → attended</div><b>{fmtPct(summary.registered > 0 ? summary.attended / summary.registered * 100 : null)}</b></div></div>
+      <p className="mt-3 text-xs text-muted-foreground">These rates come from the 2025 historical dataset and are shown as Source; they are used only as planning assumptions for 2027.</p>
+    </Panel>
+  </div>;
 }
