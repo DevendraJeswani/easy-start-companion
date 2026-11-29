@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { toast } from "sonner";
 import { CheckCircle2, CircleDashed, Flag, XCircle } from "lucide-react";
-import { evaluateBet, gateStatusQuery, paceVsTargetQuery, thresholdsQuery, submitWeeklyReport, decideWeeklyReport, weeklyQuery, type BetEval, type Gate, type Threshold } from "@/lib/api";
+import { evaluateBet, gateStatusQuery, paceVsTargetQuery, thresholdsQuery, submitWeeklyReport, decideWeeklyReport, weeklyQuery, weeklySubmissionsQuery, type BetEval, type Gate, type Threshold } from "@/lib/api";
 import { canEdit, meQuery } from "@/lib/roles";
 import { fmtNum, fmtPct } from "@/lib/format";
 import { InfoTip, PageHeader, Panel, ProvTag } from "@/components/zenith/ui";
@@ -136,13 +136,13 @@ function BetRow({ th }: { th: Threshold }) {
 function WeeklyInputs() {
   const qc = useQueryClient();
   const { data: me } = useQuery(meQuery());
-  const w = useQuery(weeklyQuery());
+  const w = useQuery(weeklyQuery());\n  const submissions = useQuery(weeklySubmissionsQuery());
   const [f, setF] = useState({ week_ending: "", registrations_cum: "", spend_cum: "" });
   const save = useMutation({
     mutationFn: () => submitWeeklyReport({ week_ending: f.week_ending, registrations_cum: Number(f.registrations_cum), spend_cum: f.spend_cum ? Number(f.spend_cum) : null }),
     onSuccess: (result) => {
       toast.success(result.status === "pending" ? "Report sent to your reporting manager for approval" : "Weekly report saved");
-      for (const k of ["weekly", "gate_status", "pace_vs_target", "budget"]) qc.invalidateQueries({ queryKey: [k] });
+      for (const k of ["weekly", "weekly_submissions", "gate_status", "pace_vs_target", "budget"]) qc.invalidateQueries({ queryKey: [k] });
       setF({ week_ending: "", registrations_cum: "", spend_cum: "" });
     },
     onError: (e: Error) => toast.error(e.message),
@@ -154,13 +154,13 @@ function WeeklyInputs() {
   });
   const canSubmit = !!me;
   const visibleRows = (w.data ?? []).filter((r) => me?.role !== "member" || r.submitted_by === me.id);
-  const pending = (w.data ?? []).filter((r) => r.status === "pending" && (me?.role === "admin" || r.assigned_manager_id === me?.id));
+  const pending = (submissions.data ?? []).filter((r) => r.status === "pending" && (me?.role === "admin" || r.assigned_manager_id === me?.id));\n  const mySubmissions = (submissions.data ?? []).filter((r) => r.submitted_by === me?.id);
   return (
     <Panel title="Weekly campaign reporting (2027)" action={<ProvTag kind="Simulated" />}>
       {canSubmit && <div className="mb-4 rounded-xl border bg-secondary/30 p-3 text-xs text-muted-foreground">
         {me?.role === "admin" ? "Admin: can correct any reporting week, including historical entries." : me?.role === "manager" ? "Manager: can submit reports and correct recent weeks. Historical corrections are reserved for admins." : "Member: submit a report for your assigned reporting manager. It will not affect forecasts until approved."}
       </div>}
-      {pending.length > 0 && <div className="mb-5 rounded-xl border p-4">
+      {me?.role === "member" && mySubmissions.length > 0 && <div className="mb-5 rounded-xl border p-4"><div className="mb-2 font-semibold">My submitted reports</div>{mySubmissions.map((r) => <div key={r.id} className="flex justify-between gap-3 border-t py-2 text-sm"><span>{r.week_ending} · {fmtNum(r.registrations_cum)} registrations</span><span className={r.status === "approved" ? "text-success" : r.status === "pending" ? "text-warning" : "text-muted-foreground"}>{r.status}</span></div>)}</div>}\n      {pending.length > 0 && <div className="mb-5 rounded-xl border p-4">
         <div className="mb-3 font-semibold">Reports awaiting your approval ({pending.length})</div>
         <div className="space-y-2">{pending.map((r) => <div key={r.id} className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-secondary/40 p-3 text-sm">
           <div><div className="font-medium">{r.reporting_owner ?? "Team member"} · {r.week_ending}</div><div className="text-xs text-muted-foreground">{fmtNum(r.registrations_cum)} registrations · {r.spend_cum === null ? "Spend not entered" : `₹${fmtNum(r.spend_cum)} spend`}</div></div>
