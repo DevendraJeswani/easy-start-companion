@@ -36,7 +36,7 @@ const PRIORITY_LABEL: Record<Priority, string> = { scale: "Scale", fix: "Fix cos
 
 function CampaignsPage() {
   const { dataset } = useDataset();
-  const m = useQuery(campaignMetricsQuery());
+  const m = useQuery({ ...campaignMetricsQuery(), enabled: dataset === "2025" });
   const [open, setOpen] = useState<CampaignRow | null>(null);
   if (dataset === "2027") return <PlanCampaigns />;
   if (m.isLoading) return <div className="p-8 text-muted-foreground">Loading campaigns…</div>;
