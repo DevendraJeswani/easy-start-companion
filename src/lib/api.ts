@@ -68,6 +68,7 @@ export type Task = {
   assigned_to: string | null; source: "manual" | "ai"; proposal_id: string | null; plan_item_id: string | null; created_at: string;
 };
 export type Profile = { id: string; email: string | null; full_name: string | null; reporting_manager_id: string | null };
+export type AdminAccessRequest = { id: string; email: string; status: "pending" | "approved" | "rejected"; requested_at: string; reviewed_at: string | null; reviewed_by: string | null };
 export type Proposal = {
   id: string; kind: "create_task" | "reallocate_budget"; title: string; rationale: string | null; payload: Record<string, unknown>; status: "pending" | "approved" | "rejected";
   proposed_by: string | null; decided_by: string | null; decided_at: string | null; created_at: string;
@@ -97,6 +98,7 @@ export const evaluateBet = (bet: string, value: number, value2: number | null) =
 export const thresholdsQuery = () => queryOptions({ queryKey: ["thresholds"], queryFn: async () => { const { data, error } = await db.from("plan_thresholds").select("*"); if (error) throw new Error(error.message); return (data ?? []) as Threshold[]; } });
 export const tasksQuery = () => queryOptions({ queryKey: ["tasks"], queryFn: async () => { const { data, error } = await db.from("tasks").select("*").order("due_date", { ascending: true, nullsFirst: false }); if (error) throw new Error(error.message); return (data ?? []) as Task[]; } });
 export const profilesQuery = () => queryOptions({ queryKey: ["profiles"], queryFn: async () => { const { data, error } = await db.from("profiles").select("id,email,full_name,reporting_manager_id").order("email"); if (error) throw new Error(error.message); return (data ?? []) as Profile[]; } });
+export const adminAccessRequestsQuery = () => queryOptions({ queryKey: ["admin_access_requests"], queryFn: async () => { const { data, error } = await db.from("admin_access_requests").select("*").order("requested_at", { ascending: false }).limit(100); if (error) throw new Error(error.message); return (data ?? []) as AdminAccessRequest[]; } });
 export const proposalsQuery = () => queryOptions({ queryKey: ["proposals"], queryFn: async () => { const { data, error } = await db.from("ai_proposals").select("*").order("created_at", { ascending: false }).limit(50); if (error) throw new Error(error.message); return (data ?? []) as Proposal[]; } });
 export const activityQuery = () => queryOptions({ queryKey: ["activity"], queryFn: async () => { const { data, error } = await db.from("activity_log").select("id,at,actor_email,action,summary").order("at", { ascending: false }).limit(60); if (error) throw new Error(error.message); return (data ?? []) as Activity[]; } });
 export const weeklyQuery = () => queryOptions({ queryKey: ["weekly"], queryFn: async () => { const { data, error } = await db.from("weekly_metrics").select("*").order("week_ending"); if (error) throw new Error(error.message); return (data ?? []) as WeeklyMetric[]; } });
@@ -113,6 +115,7 @@ export const approveProposal = (id: string) => call<{ proposal_id: string; task_
 export const rejectProposal = (id: string, reason?: string) => call<null>("reject_proposal", { p_id: id, p_reason: reason ?? null });
 export const createProposal = (kind: Proposal["kind"], title: string, payload: Record<string, unknown>, rationale: string) => call<string>("create_proposal", { p_kind: kind, p_title: title, p_payload: payload, p_rationale: rationale });
 export const setRole = (user: string, role: "admin" | "manager" | "member") => call<null>("admin_set_role", { p_user: user, p_role: role });
+export const reviewAdminAccessRequest = (id: string, status: "approved" | "rejected", reviewer: string) => must(db.from("admin_access_requests").update({ status, reviewed_by: reviewer, reviewed_at: new Date().toISOString() }).eq("id", id));
 export const submitWeeklyReport = (w: { week_ending: string; registrations_cum: number; spend_cum?: number | null; manager_id?: string | null }) =>
   call<{ id: string; status: "pending" | "approved" }>("submit_weekly_report", {
     p_week_ending: w.week_ending, p_registrations_cum: w.registrations_cum,
