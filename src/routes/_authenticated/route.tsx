@@ -138,7 +138,7 @@ function LayoutContent() {
           </main>
         </div>
       </div>
-      <FloatingCopilot />
+      {path !== "/assistant" && <FloatingCopilot />}
       {tourOpen && <div className="fixed bottom-5 right-5 z-50 w-[min(440px,calc(100vw-2rem))] rounded-2xl border bg-card p-5 shadow-2xl">
         <div className="mb-2 flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-primary"><Compass className="h-4 w-4" /> Guided tour <span className="ml-auto text-muted-foreground">{tourStep + 1} of {TOUR_STEPS.length}</span></div>
         <h2 className="text-xl font-bold">{TOUR_STEPS[tourStep]!.title}</h2>
