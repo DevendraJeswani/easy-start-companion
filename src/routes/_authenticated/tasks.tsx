@@ -2,7 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { toast } from "sonner";
-import { Bot, Check, Plus, X } from "lucide-react";
+import { Bot, Check, Plus, X, Info, ArrowRightLeft, ClipboardList } from "lucide-react";
 import { activityQuery, approveProposal, createTask, planItemsQuery, profilesQuery, proposalsQuery, rejectProposal, tasksQuery, updateTaskStatus, type Proposal, type Task } from "@/lib/api";
 import { canEdit, meQuery } from "@/lib/roles";
 import { PageHeader, Panel, ProvTag } from "@/components/zenith/ui";
@@ -139,12 +139,15 @@ function Proposals({ editor }: { editor: boolean }) {
           : <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${p.status === "approved" ? "bg-success-soft text-success" : "bg-secondary"}`}>{p.status}</span>}
       </div>
       {p.rationale && <p className="mt-2 text-sm text-muted-foreground">{p.rationale}</p>}
-      <pre className="mt-2 overflow-x-auto rounded-lg bg-secondary/50 p-2 text-xs">{JSON.stringify(p.payload, null, 1)}</pre>
+      {p.kind === "reallocate_budget" && <div className="mt-3 rounded-lg bg-secondary/50 p-3 text-sm"><div className="flex items-center gap-2 font-medium"><ArrowRightLeft className="h-4 w-4 text-primary" /> Budget reallocation request</div><p className="mt-1">{String(p.payload.from ?? "Source")} → {String(p.payload.to ?? "Destination")} · ₹{Number(p.payload.amount ?? 0).toLocaleString("en-IN")}</p><p className="mt-1 text-xs text-muted-foreground">Review the simulation, assumptions and available budget before approving. Approval applies the proposed allocation.</p></div>}
+      {p.kind === "create_task" && <div className="mt-3 rounded-lg bg-secondary/50 p-3 text-sm"><div className="flex items-center gap-2 font-medium"><ClipboardList className="h-4 w-4 text-primary" /> Task creation request</div><p className="mt-1">{String(p.payload.title ?? p.title)} · {String(p.payload.priority ?? "medium")} priority · {String(p.payload.due_date ?? "No due date")}</p><p className="mt-1 text-xs text-muted-foreground">Review the task owner, deadline and definition of done before approving.</p></div>}
+      <details className="mt-3"><summary className="cursor-pointer text-xs font-medium text-muted-foreground">View technical details and simulation payload</summary><pre className="mt-2 overflow-x-auto rounded-lg bg-secondary/50 p-3 text-xs">{JSON.stringify(p.payload, null, 2)}</pre></details>
     </div>
   );
   const list = proposals.data ?? [];
   return (
-    <Panel title="AI-suggested actions" action={<ProvTag kind="Assumed" />}>
+    <Panel title={<span className="flex items-center gap-2">AI-suggested actions <Info className="h-4 w-4 text-muted-foreground" /></span>} action={<ProvTag kind="Assumed" />}>
+      <div className="mb-4 rounded-lg bg-secondary/40 p-3 text-sm text-muted-foreground">AI proposals turn recommendations into reviewable decisions. Admins and Managers review the evidence, assumptions and impact before approving or rejecting. Members can view proposals but cannot authorize budget changes or create tasks through approval.</div>
       {list.length === 0 ? <p className="text-sm text-muted-foreground">No proposals yet. Ask the AI Assistant for a recommendation.</p> : <div className="space-y-3">{list.map(render)}</div>}
     </Panel>
   );
