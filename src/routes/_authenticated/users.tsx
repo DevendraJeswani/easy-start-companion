@@ -62,7 +62,7 @@ function UsersPage() {
     return r.includes("admin") ? "admin" : r.includes("manager") ? "manager" : "member";
   };
   const managers = visibleProfiles.filter((p) => roleOf(p.id) === "manager" || roleOf(p.id) === "admin").sort((a,b) => (a.email ?? "").localeCompare(b.email ?? ""));
-  const managerLabel = (id: string) => { const i = managers.findIndex((m) => m.id === id); return i >= 0 ? `Demo Manager ${i + 1}` : "Unassigned"; };
+  const managerLabel = (id: string) => { const manager = managers.find((m) => m.id === id); if (!manager) return "Unassigned"; return isPreview ? manager.full_name ?? "Demo Manager" : `Demo Manager ${managers.indexOf(manager) + 1}`; };
   return (
     <div className="mx-auto max-w-4xl space-y-6">
       <PageHeader title="Users" subtitle={isPreview ? "Admin preview · Explore team roles and controls. Changes require approval from the real Admin." : "Roles are enforced by database policies. Assign a reporting manager to each member before they submit weekly reports."} />
