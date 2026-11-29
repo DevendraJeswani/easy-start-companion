@@ -62,16 +62,26 @@ begin
     if not public.has_role(v_manager, 'manager') and not public.has_role(v_manager, 'admin') then
       raise exception 'Your assigned reporting manager is no longer active';
     end if;
-    if exists (select 1 from public.weekly_metrics where week_ending = p_week_ending) then
+    if exists (select 1 from public.weekly_metrics where week_ending = p_week_ending and status <> 'rejected') then
       raise exception 'A report already exists for this week. Contact your reporting manager if it needs correction';
     end if;
-    insert into public.weekly_metrics(week_ending, registrations_cum, spend_cum, source, notes, entered_by,
-      reporting_owner, assigned_manager_id, status, submitted_by)
-    values (p_week_ending, p_registrations_cum, p_spend_cum, 'Actual', null, auth.uid(),
-      v_owner, v_manager, 'pending', auth.uid()) returning id into v_id;
+    if exists (select 1 from public.weekly_metrics where week_ending = p_week_ending and status = 'rejected' and submitted_by = auth.uid()) then
+      update public.weekly_metrics set registrations_cum = p_registrations_cum, spend_cum = p_spend_cum,
+        reporting_owner = v_owner, assigned_manager_id = v_manager, status = 'pending',
+        submitted_by = auth.uid(), approved_by = null, approved_at = null
+      where week_ending = p_week_ending returning id into v_id;
+    else
+      insert into public.weekly_metrics(week_ending, registrations_cum, spend_cum, source, notes, entered_by,
+        reporting_owner, assigned_manager_id, status, submitted_by)
+      values (p_week_ending, p_registrations_cum, p_spend_cum, 'Actual', null, auth.uid(),
+        v_owner, v_manager, 'pending', auth.uid()) returning id into v_id;
+    end if;
     v_status := 'pending';
   elsif v_role = 'manager' then
     if p_week_ending < current_date - 7 then raise exception 'Managers can only submit or correct recent reporting weeks; admins handle historical corrections'; end if;
+    if exists (select 1 from public.weekly_metrics where week_ending = p_week_ending and entered_by <> auth.uid()) then
+      raise exception 'This reporting week is owned by another user. Ask an admin to correct it';
+    end if;
     insert into public.weekly_metrics(week_ending, registrations_cum, spend_cum, source, notes, entered_by,
       reporting_owner, assigned_manager_id, status, submitted_by, approved_by, approved_at)
     values (p_week_ending, p_registrations_cum, p_spend_cum, 'Actual', null, auth.uid(),
@@ -127,6 +137,13 @@ drop policy if exists "admins manage weekly metrics" on public.weekly_metrics;
 create policy "admins manage weekly metrics" on public.weekly_metrics for all to authenticated
   using ((select public.has_role((select auth.uid()), 'admin')))
   with check ((select public.has_role((select auth.uid()), 'admin')));
+drop policy if exists "roles read weekly" on public.weekly_metrics;
+create policy "role scoped weekly reads" on public.weekly_metrics for select to authenticated
+  using (
+    (select public.has_role((select auth.uid()), 'admin'))
+    or (select public.has_role((select auth.uid()), 'manager'))
+    or submitted_by = (select auth.uid())
+  );
 
 revoke execute on function public.set_reporting_manager(uuid, uuid) from public, anon;
 revoke execute on function public.submit_weekly_report(date, integer, numeric) from public, anon;
@@ -137,7 +154,7 @@ grant execute on function public.set_reporting_manager(uuid, uuid),
 
 -- Only approved weekly submissions feed the forecast, gate status and budget.
 create or replace function public.get_pace_vs_target(p_gate text default null, p_as_of date default null) returns jsonb
-language plpgsql stable set search_path = public as $$
+language plpgsql stable security definer set search_path = public as $
 declare ev public.plan_event; gt public.plan_gates; w public.weekly_metrics; s jsonb; ratio numeric; as_of date; n int; curve numeric;
   goal_b numeric; goal_e numeric; goal_s numeric; run numeric; fc numeric; miss jsonb := '[]'::jsonb; verdict text; pos text; actual_pct numeric;
 begin
@@ -182,7 +199,7 @@ begin
 end $$;
 
 create or replace function public.get_gate_status(p_as_of date default null) returns jsonb
-language plpgsql stable set search_path = public as $$
+language plpgsql stable security definer set search_path = public as $
 declare ev public.plan_event; s jsonb; ratio numeric; as_of date; out jsonb := '[]'::jsonb; g record; w public.weekly_metrics; act numeric; st text;
 begin
   select * into ev from public.plan_event limit 1;
