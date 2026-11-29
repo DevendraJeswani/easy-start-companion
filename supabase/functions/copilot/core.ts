@@ -113,6 +113,16 @@ export async function runCopilot(opts: {
   }
 
   let reply = String(parsed["reply"] ?? "");
+
+  // Audit/activity tools may expose seeded demo events alongside genuine source metrics.
+  // Make the distinction visible in the relevant sentence, not just in a generic basis footer.
+  const hasActivityEvidence = evidence.some((e) => /activity|audit|change_history|report_submission/i.test(e.tool));
+  const discussesActivity = /activity|audit trail|edit history|change history|approval history|report submission|rejected|approved by|changed by/i.test(reply);
+  const hasExplicitDemoActivityLabel = /demo activity.{0,40}simulat|activity.{0,40}simulat|simulat.{0,40}activity/i.test(reply);
+  if (hasActivityEvidence && discussesActivity && !hasExplicitDemoActivityLabel) {
+    reply += "\\n\\nActivity-history note: these entries are demo activity (simulated for demonstration), not changes to the original 2025 source dataset.";
+  }
+
   const provs = ["Simulated", "Assumed"].filter((p) => evidence.some((e) => e.provenance === p && !(e.result as any)?.error) && !new RegExp(p, "i").test(reply));
   if (provs.length) reply += `
 
