@@ -37,8 +37,8 @@ const PRIORITY_LABEL: Record<Priority, string> = { scale: "Scale", fix: "Fix cos
 function CampaignsPage() {
   const { dataset } = useDataset();
   const m = useQuery(campaignMetricsQuery());
-  if (dataset === "2027") return <PlanCampaigns />;
   const [open, setOpen] = useState<CampaignRow | null>(null);
+  if (dataset === "2027") return <PlanCampaigns />;
   if (m.isLoading) return <div className="p-8 text-muted-foreground">Loading campaigns…</div>;
   if (m.error || !m.data) return <div className="mx-auto max-w-xl py-24 text-center"><h1 className="text-2xl font-bold">No campaign data yet</h1><p className="mt-2 text-muted-foreground">Import the 2025 dataset on the Data page (admin).</p></div>;
   const d = m.data;
