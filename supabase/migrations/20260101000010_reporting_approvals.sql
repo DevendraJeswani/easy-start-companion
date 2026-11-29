@@ -28,7 +28,7 @@ create index if not exists weekly_metrics_assigned_manager_idx on public.weekly_
 
 
 create or replace function public.list_reporting_managers()
-returns table(id uuid, label text) language sql stable security definer set search_path = public as $
+returns table(id uuid, label text) language sql stable security definer set search_path = public as $$
   select ranked.id, 'Demo Manager ' || ranked.n::text as label
   from (
     select p.id, row_number() over (order by p.email nulls last, p.id) as n
@@ -176,7 +176,7 @@ grant execute on function public.set_reporting_manager(uuid, uuid),
 
 -- Only approved weekly submissions feed the forecast, gate status and budget.
 create or replace function public.get_pace_vs_target(p_gate text default null, p_as_of date default null) returns jsonb
-language plpgsql stable security definer set search_path = public as $
+language plpgsql stable security definer set search_path = public as $$
 declare ev public.plan_event; gt public.plan_gates; w public.weekly_metrics; s jsonb; ratio numeric; as_of date; n int; curve numeric;
   goal_b numeric; goal_e numeric; goal_s numeric; run numeric; fc numeric; miss jsonb := '[]'::jsonb; verdict text; pos text; actual_pct numeric;
 begin
@@ -221,7 +221,7 @@ begin
 end $$;
 
 create or replace function public.get_gate_status(p_as_of date default null) returns jsonb
-language plpgsql stable security definer set search_path = public as $
+language plpgsql stable security definer set search_path = public as $$
 declare ev public.plan_event; s jsonb; ratio numeric; as_of date; out jsonb := '[]'::jsonb; g record; w public.weekly_metrics; act numeric; st text;
 begin
   select * into ev from public.plan_event limit 1;
@@ -240,7 +240,7 @@ begin
   return jsonb_build_object('basis', 'Actual % uses approved weekly registrations; 2027 inputs are pending until approved', 'as_of', as_of, 'gates', out);
 end $$;
 
-create or replace function public.get_budget() returns jsonb language plpgsql stable security definer set search_path = public as $
+create or replace function public.get_budget() returns jsonb language plpgsql stable security definer set search_path = public as $$
 declare ev public.plan_event; alloc numeric; spent numeric; sp25 jsonb;
 begin
   select * into ev from public.plan_event limit 1;
