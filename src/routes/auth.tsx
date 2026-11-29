@@ -48,6 +48,7 @@ function AuthPage() {
       await prepare({ data: { role } });
       await signIn(e, "Demo@1234");
     } catch {
+      sessionStorage.removeItem(ADMIN_PREVIEW_KEY);
       toast.error("Could not sign in to the demo account. Please try again.");
     } finally {
       setBusy(null);
@@ -81,7 +82,7 @@ function AuthPage() {
                 key={d.role}
                 type="button"
                 disabled={busy !== null}
-                onClick={() => demo(d.role, d.email)}
+                onClick={() => { sessionStorage.removeItem(ADMIN_PREVIEW_KEY); void demo(d.role, d.email); }}
                 className="flex items-center gap-4 rounded-2xl border bg-card p-4 text-left shadow-soft transition hover:border-primary disabled:opacity-60"
               >
                 <span className="grid h-11 w-11 place-items-center rounded-xl bg-secondary text-primary">
