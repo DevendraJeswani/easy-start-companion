@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
-import { profilesQuery, setRole, setReportingManager, userRolesQuery } from "@/lib/api";
+import { profilesQuery, setRole, setReportingManager, userRolesQuery, adminAccessRequestsQuery, reviewAdminAccessRequest } from "@/lib/api";
 import { adminCreateUser } from "@/lib/users.functions";
 import { meQuery, type AppRole } from "@/lib/roles";
 import { PageHeader, Panel } from "@/components/zenith/ui";
@@ -36,11 +36,13 @@ function UsersPage() {
   const { data: me } = useQuery(meQuery());
   const profiles = useQuery(profilesQuery());
   const roles = useQuery(userRolesQuery());
+  const accessRequests = useQuery(adminAccessRequestsQuery());
   const create = useServerFn(adminCreateUser);
   const [f, setF] = useState<{ email: string; password: string; role: AppRole }>({ email: "", password: "", role: "member" });
   const change = useMutation({ mutationFn: ({ id, role }: { id: string; role: AppRole }) => setRole(id, role), onSuccess: () => { toast.success("Role updated"); qc.invalidateQueries({ queryKey: ["user_roles"] }); qc.invalidateQueries({ queryKey: ["profiles"] }); }, onError: (e: Error) => toast.error(e.message) });
   const assignManager = useMutation({ mutationFn: ({ id, manager }: { id: string; manager: string | null }) => setReportingManager(id, manager), onSuccess: () => { toast.success("Reporting manager assigned"); qc.invalidateQueries({ queryKey: ["profiles"] }); }, onError: (e: Error) => toast.error(e.message) });
   const add = useMutation({ mutationFn: () => create({ data: f }), onSuccess: () => { toast.success("User created"); setF({ email: "", password: "", role: "member" }); qc.invalidateQueries({ queryKey: ["profiles"] }); qc.invalidateQueries({ queryKey: ["user_roles"] }); }, onError: (e: Error) => toast.error(e.message) });
+  const reviewRequest = useMutation({ mutationFn: ({ id, status }: { id: string; status: "approved" | "rejected" }) => reviewAdminAccessRequest(id, status, me!.id), onSuccess: () => { toast.success("Access request updated"); qc.invalidateQueries({ queryKey: ["admin_access_requests"] }); }, onError: (e: Error) => toast.error(e.message) });
 
   if (me && me.role !== "admin") return <div className="mx-auto max-w-xl py-24 text-center"><h1 className="text-2xl font-bold">Admins only</h1><p className="mt-2 text-muted-foreground">User management is limited to admins.</p></div>;
   const roleOf = (id: string): AppRole => { const r = (roles.data ?? []).filter((x) => x.user_id === id).map((x) => x.role); return r.includes("admin") ? "admin" : r.includes("manager") ? "manager" : "member"; };
@@ -49,6 +51,20 @@ function UsersPage() {
   return (
     <div className="mx-auto max-w-4xl space-y-6">
       <PageHeader title="Users" subtitle="Roles are enforced by database policies. Assign a reporting manager to each member before they submit weekly reports." />
+      <Panel title="Admin access requests">
+        <p className="mb-4 text-sm text-muted-foreground">Requests submitted from the public sign-in screen. Approving a request records your decision only; it does not grant Admin permissions. After verifying the requester, use “Add a user” below to create their account with the same email and the Admin role.</p>
+        {(accessRequests.data ?? []).length === 0 ? <p className="text-sm text-muted-foreground">No Admin access requests yet.</p> : <div className="space-y-3">
+          {(accessRequests.data ?? []).map((request) => <div key={request.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border p-3">
+            <div className="min-w-0"><p className="break-all font-medium">{request.email}</p><p className="text-xs text-muted-foreground">Requested {new Date(request.requested_at).toLocaleString()} · <span className="capitalize">{request.status}</span></p></div>
+            <div className="flex flex-wrap gap-2">
+              {request.status === "pending" ? <>
+                <Button size="sm" onClick={() => reviewRequest.mutate({ id: request.id, status: "approved" })} disabled={reviewRequest.isPending}>Approve request</Button>
+                <Button size="sm" variant="outline" onClick={() => reviewRequest.mutate({ id: request.id, status: "rejected" })} disabled={reviewRequest.isPending}>Reject</Button>
+              </> : request.status === "approved" ? <Button size="sm" variant="outline" onClick={() => setF({ email: request.email, password: "", role: "admin" })}>Use email in Add a user</Button> : null}
+            </div>
+          </div>)}
+        </div>}
+      </Panel>
       <Panel title="Team">
         <table className="w-full text-sm">
           <thead><tr className="text-left text-muted-foreground"><th className="py-2">Email</th><th>Role</th><th>Reporting manager</th></tr></thead>
@@ -62,6 +78,7 @@ function UsersPage() {
       </Panel>
       <p className="text-xs text-muted-foreground">Reporting-manager options are shown as Demo Manager 1–5 and map to actual manager/admin accounts in this workspace. Assignments are required before a member can submit a report.</p>
       <Panel title="Add a user">
+        <p className="mb-3 text-sm text-muted-foreground">For an approved Admin request, verify the person first, select the exact requested email and set the role to Admin. Share initial credentials with them securely.</p>
         <div className="flex flex-wrap items-center gap-2">
           <Input className="w-64" placeholder="email" value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} />
           <Input className="w-48" type="password" placeholder="password (8+ chars)" value={f.password} onChange={(e) => setF({ ...f, password: e.target.value })} />
