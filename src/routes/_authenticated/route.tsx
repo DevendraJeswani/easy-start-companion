@@ -10,6 +10,8 @@ import { meQuery, type AppRole } from "@/lib/roles";
 import { DatasetProvider, useDataset } from "@/lib/dataset";
 import { PillToggle } from "@/components/zenith/ui";
 import { cn } from "@/lib/utils";
+import { AdminPreviewProvider, useAdminPreview, ADMIN_PREVIEW_KEY } from "@/components/zenith/admin-preview";
+import { FloatingCopilot } from "@/components/zenith/floating-copilot";
 
 
 export const Route = createFileRoute("/_authenticated")({
@@ -40,6 +42,11 @@ const ROLE_STYLE: Record<AppRole, string> = {
 };
 
 function Layout() {
+  return <AdminPreviewProvider><DatasetProvider><LayoutContent /></DatasetProvider></AdminPreviewProvider>;
+}
+
+function LayoutContent() {
+  const { isPreview } = useAdminPreview();
   const [collapsed, setCollapsed] = useState(false);
   const [tourOpen, setTourOpen] = useState(false);
   const [tourStep, setTourStep] = useState(0);
@@ -67,6 +74,7 @@ function Layout() {
   }
 
   async function signOut() {
+    sessionStorage.removeItem(ADMIN_PREVIEW_KEY);
     await qc.cancelQueries();
     qc.clear();
     await supabase.auth.signOut();
@@ -74,7 +82,7 @@ function Layout() {
   }
 
   return (
-    <DatasetProvider>
+    <>
       <div className="flex min-h-screen w-full bg-background">
         <aside className={cn("sticky top-0 flex h-screen shrink-0 flex-col bg-sidebar text-sidebar-foreground transition-all", collapsed ? "w-16" : "w-60")}>
           <div className="flex h-16 items-center gap-3 px-4">
@@ -82,12 +90,13 @@ function Layout() {
             {!collapsed && <span className="truncate font-semibold">ZENITH Growth</span>}
           </div>
           <nav className="mt-4 flex flex-1 flex-col gap-1 px-2">
-            {NAV.filter((n) => !n.admin || me?.role === "admin").map((n) => {
+            {NAV.filter((n) => !n.admin || me?.role === "admin" || isPreview).map((n) => {
               const active = path.startsWith(n.to);
               return (
                 <Link
                   key={n.to}
                   to={n.to}
+                  preload="intent"
                   title={n.label}
                   className={cn(
                     "flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors",
@@ -120,7 +129,7 @@ function Layout() {
                 <div className="text-right">
                   <div className="text-sm font-medium text-foreground">{me.email}</div>
                 </div>
-                <span className={cn("rounded-full px-3 py-1 text-xs font-semibold capitalize", ROLE_STYLE[me.role])}>{me.role}</span>
+                <span className={cn("rounded-full px-3 py-1 text-xs font-semibold", ROLE_STYLE[isPreview ? "admin" : me.role])}>{isPreview ? "Admin Preview" : me.role}</span>
                 <div className="grid h-9 w-9 place-items-center rounded-full bg-secondary text-sm font-semibold uppercase text-secondary-foreground">{me.email.slice(0, 1)}</div>
               </div>
             )}
@@ -130,6 +139,7 @@ function Layout() {
           </main>
         </div>
       </div>
+      {path !== "/assistant" && <FloatingCopilot />}
       {tourOpen && <div className="fixed bottom-5 right-5 z-50 w-[min(440px,calc(100vw-2rem))] rounded-2xl border bg-card p-5 shadow-2xl">
         <div className="mb-2 flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-primary"><Compass className="h-4 w-4" /> Guided tour <span className="ml-auto text-muted-foreground">{tourStep + 1} of {TOUR_STEPS.length}</span></div>
         <h2 className="text-xl font-bold">{TOUR_STEPS[tourStep]!.title}</h2>
@@ -138,7 +148,7 @@ function Layout() {
         <div className="mt-4 flex gap-1">{TOUR_STEPS.map((item,i)=><div key={item.title} className={`h-1.5 flex-1 rounded-full ${i<=tourStep?"bg-primary":"bg-secondary"}`}/>)}</div>
         <div className="mt-4 flex items-center justify-between"><button type="button" onClick={finishTour} className="text-sm text-muted-foreground hover:text-foreground">Skip tour</button><div className="flex gap-2">{tourStep>0&&<button type="button" onClick={()=>goTourStep(tourStep-1)} className="rounded-lg border px-3 py-2 text-sm">Back</button>}{tourStep<TOUR_STEPS.length-1?<button type="button" onClick={()=>goTourStep(tourStep+1)} className="rounded-lg bg-primary px-3 py-2 text-sm text-primary-foreground">Next</button>:<button type="button" onClick={()=>{navigate({to:"/overview"});finishTour();}} className="rounded-lg bg-primary px-3 py-2 text-sm text-primary-foreground">Return to Overview</button>}</div></div>
       </div>}
-    </DatasetProvider>
+    </>
   );
 }
 

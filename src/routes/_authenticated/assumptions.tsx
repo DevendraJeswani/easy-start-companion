@@ -7,6 +7,7 @@ import { PageHeader, Panel, ProvTag } from "@/components/zenith/ui";
 import { fmtINR, fmtNum } from "@/lib/format";
 import { planSummaryQuery } from "@/lib/metrics";
 import { meQuery } from "@/lib/roles";
+import { useAdminPreview } from "@/components/zenith/admin-preview";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
@@ -26,6 +27,7 @@ export const Route = createFileRoute("/_authenticated/assumptions")({
 
 function Assumptions() {
   const plan = useQuery(planSummaryQuery());
+  const { isPreview, requestAdminAction } = useAdminPreview();
   const { data: me } = useQuery(meQuery());
   const qc = useQueryClient();
   const [targets, setTargets] = useState<{target_base:string;target_expected:string;target_stretch:string;marketing_budget:string;seat_cap_per_day:string}|null>(null);
@@ -58,11 +60,11 @@ function Assumptions() {
               <div key={k} className="rounded-xl bg-secondary/50 p-4"><dt className="text-xs text-muted-foreground">{k}</dt><dd className="mt-1 text-lg font-semibold">{v}</dd></div>
             ))}
           </dl>
-          {me?.role === "admin" && <div className="mt-5 border-t pt-4"><div className="mb-3 font-semibold">Edit 2027 planning targets <span className="text-xs font-normal text-muted-foreground">Admin only · Assumed values</span></div>
+          {(me?.role === "admin" || isPreview) && <div className="mt-5 border-t pt-4"><div className="mb-3 font-semibold">Edit 2027 planning targets <span className="text-xs font-normal text-muted-foreground">{isPreview ? "Admin preview · Changes require approval" : "Admin only · Assumed values"}</span></div>
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
               {([["target_base","Base attendees",ev.target_base],["target_expected","Expected attendees",ev.target_expected],["target_stretch","Stretch attendees",ev.target_stretch],["marketing_budget","Marketing budget (₹)",ev.marketing_budget],["seat_cap_per_day","Seat cap / day",ev.seat_cap_per_day]] as const).map(([key,label,value])=><label key={key} className="grid gap-1 text-xs text-muted-foreground">{label}<Input type="number" min="0" value={targets?.[key] ?? String(value)} onChange={e=>setTargets(old=>({...old,target_base:old?.target_base??String(ev.target_base),target_expected:old?.target_expected??String(ev.target_expected),target_stretch:old?.target_stretch??String(ev.target_stretch),marketing_budget:old?.marketing_budget??String(ev.marketing_budget),seat_cap_per_day:old?.seat_cap_per_day??String(ev.seat_cap_per_day),[key]:e.target.value}))}/></label>)}
             </div>
-            <div className="mt-3 flex justify-end"><Button variant="outline" size="sm" onClick={()=>setTargets(null)} disabled={!targets}>Cancel</Button><Button size="sm" className="ml-2" onClick={()=>saveTargets.mutate()} disabled={!targets||saveTargets.isPending||Number(targets.target_base)>Number(targets.target_expected)||Number(targets.target_expected)>Number(targets.target_stretch)}>Save targets</Button></div>
+            <div className="mt-3 flex justify-end"><Button variant="outline" size="sm" onClick={()=>setTargets(null)} disabled={!targets}>Cancel</Button><Button size="sm" className="ml-2" onClick={()=>{ if (isPreview) requestAdminAction(); else saveTargets.mutate(); }} disabled={!targets||saveTargets.isPending||Number(targets.target_base)>Number(targets.target_expected)||Number(targets.target_expected)>Number(targets.target_stretch)}>Save targets</Button></div>
           </div>}
         </Panel>
       )}
