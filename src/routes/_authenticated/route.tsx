@@ -41,7 +41,12 @@ const ROLE_STYLE: Record<AppRole, string> = {
   member: "bg-secondary text-secondary-foreground",
 };
 
-function Layout() {\n  return <AdminPreviewProvider><DatasetProvider><LayoutContent /></DatasetProvider></AdminPreviewProvider>;\n}\n\nfunction LayoutContent() {\n  const { isPreview } = useAdminPreview();
+function Layout() {
+  return <AdminPreviewProvider><DatasetProvider><LayoutContent /></DatasetProvider></AdminPreviewProvider>;
+}
+
+function LayoutContent() {
+  const { isPreview } = useAdminPreview();
   const [collapsed, setCollapsed] = useState(false);
   const [tourOpen, setTourOpen] = useState(false);
   const [tourStep, setTourStep] = useState(0);
@@ -69,14 +74,14 @@ function Layout() {\n  return <AdminPreviewProvider><DatasetProvider><LayoutCont
   }
 
   async function signOut() {
-    sessionStorage.removeItem(ADMIN_PREVIEW_KEY);\n    await qc.cancelQueries();
+    sessionStorage.removeItem(ADMIN_PREVIEW_KEY);
+    await qc.cancelQueries();
     qc.clear();
     await supabase.auth.signOut();
     navigate({ to: "/auth", replace: true });
   }
 
   return (
-    <DatasetProvider>
       <div className="flex min-h-screen w-full bg-background">
         <aside className={cn("sticky top-0 flex h-screen shrink-0 flex-col bg-sidebar text-sidebar-foreground transition-all", collapsed ? "w-16" : "w-60")}>
           <div className="flex h-16 items-center gap-3 px-4">
@@ -132,7 +137,8 @@ function Layout() {\n  return <AdminPreviewProvider><DatasetProvider><LayoutCont
           </main>
         </div>
       </div>
-      <FloatingCopilot />\n      {tourOpen && <div className="fixed bottom-5 right-5 z-50 w-[min(440px,calc(100vw-2rem))] rounded-2xl border bg-card p-5 shadow-2xl">
+      <FloatingCopilot />
+      {tourOpen && <div className="fixed bottom-5 right-5 z-50 w-[min(440px,calc(100vw-2rem))] rounded-2xl border bg-card p-5 shadow-2xl">
         <div className="mb-2 flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-primary"><Compass className="h-4 w-4" /> Guided tour <span className="ml-auto text-muted-foreground">{tourStep + 1} of {TOUR_STEPS.length}</span></div>
         <h2 className="text-xl font-bold">{TOUR_STEPS[tourStep]!.title}</h2>
         <p className="mt-2 text-sm leading-6 text-muted-foreground">{TOUR_STEPS[tourStep]!.description}</p>
