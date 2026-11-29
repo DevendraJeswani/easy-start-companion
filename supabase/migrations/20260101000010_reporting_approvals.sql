@@ -33,7 +33,7 @@ returns table(id uuid, label text) language sql stable security definer set sear
   from (
     select p.id, row_number() over (order by p.email nulls last, p.id) as n
     from public.profiles p
-    where exists (select 1 from public.user_roles r where r.user_id = p.id and r.role in ('manager','admin'))
+    where exists (select 1 from public.user_roles r where r.user_id = p.id and r.role = 'manager')
   ) ranked where ranked.n <= 5 order by ranked.n
 $;
 revoke execute on function public.list_reporting_managers() from public, anon;
@@ -91,9 +91,9 @@ begin
     raise exception 'Enter a valid week, registration count and spend';
   end if;
   if v_role = 'member' then
-    v_manager := coalesce(p_manager, v_manager);
-    if v_manager is null then raise exception 'Select your reporting manager before submitting a report'; end if;
-    if not public.has_role(v_manager, 'manager') and not public.has_role(v_manager, 'admin') then
+    if v_manager is null then raise exception 'No reporting manager is assigned. Ask an admin to assign one before submitting a report'; end if;
+    if p_manager is not null and p_manager <> v_manager then raise exception 'You cannot change your reporting manager. Ask an admin to update your assignment'; end if;
+    if not public.has_role(v_manager, 'manager') then
       raise exception 'Your assigned reporting manager is no longer active';
     end if;
     insert into public.weekly_report_submissions(week_ending, registrations_cum, spend_cum, reporting_owner, submitted_by, assigned_manager_id)
