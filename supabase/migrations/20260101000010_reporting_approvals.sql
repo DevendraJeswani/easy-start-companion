@@ -42,12 +42,33 @@ begin
     jsonb_build_object('reporting_manager_id', p_manager));
 end $$;
 
--- Members submit a pending report to their assigned manager. Managers submit their own
--- current/future reporting week directly. Admins can correct any date.
+-- Member submissions are separate from the official one-row-per-week metrics table.
+create table if not exists public.weekly_report_submissions (
+  id uuid primary key default gen_random_uuid(),
+  week_ending date not null,
+  registrations_cum integer not null check (registrations_cum >= 0),
+  spend_cum numeric check (spend_cum is null or spend_cum >= 0),
+  reporting_owner text not null,
+  submitted_by uuid not null references public.profiles(id) on delete cascade,
+  assigned_manager_id uuid not null references public.profiles(id) on delete restrict,
+  status text not null default 'pending' check (status in ('pending','approved','rejected')),
+  decided_by uuid references public.profiles(id) on delete set null,
+  decided_at timestamptz,
+  created_at timestamptz not null default now()
+);
+alter table public.weekly_report_submissions enable row level security;
+drop policy if exists "read own or assigned weekly submissions" on public.weekly_report_submissions;
+create policy "read own or assigned weekly submissions" on public.weekly_report_submissions
+  for select to authenticated using (submitted_by = (select auth.uid())
+    or assigned_manager_id = (select auth.uid())
+    or (select public.has_role((select auth.uid()), 'admin')));
+create index if not exists weekly_report_submissions_manager_status_idx
+  on public.weekly_report_submissions(assigned_manager_id, status, created_at desc);
+
 create or replace function public.submit_weekly_report(
   p_week_ending date, p_registrations_cum integer, p_spend_cum numeric default null
 ) returns jsonb language plpgsql security definer set search_path = public as $$
-declare v_role public.app_role; v_manager uuid; v_owner text; v_id uuid; v_status text;
+declare v_role public.app_role; v_manager uuid; v_owner text; v_id uuid;
 begin
   select role into v_role from public.user_roles where user_id = auth.uid() limit 1;
   if v_role is null then raise exception 'Sign in required'; end if;
@@ -56,78 +77,65 @@ begin
   if p_week_ending is null or p_registrations_cum < 0 or (p_spend_cum is not null and p_spend_cum < 0) then
     raise exception 'Enter a valid week, registration count and spend';
   end if;
-
   if v_role = 'member' then
     if v_manager is null then raise exception 'Ask an admin to assign your reporting manager before submitting a report'; end if;
     if not public.has_role(v_manager, 'manager') and not public.has_role(v_manager, 'admin') then
       raise exception 'Your assigned reporting manager is no longer active';
     end if;
-    if exists (select 1 from public.weekly_metrics where week_ending = p_week_ending and status <> 'rejected') then
-      raise exception 'A report already exists for this week. Contact your reporting manager if it needs correction';
-    end if;
-    if exists (select 1 from public.weekly_metrics where week_ending = p_week_ending and status = 'rejected' and submitted_by = auth.uid()) then
-      update public.weekly_metrics set registrations_cum = p_registrations_cum, spend_cum = p_spend_cum,
-        reporting_owner = v_owner, assigned_manager_id = v_manager, status = 'pending',
-        submitted_by = auth.uid(), approved_by = null, approved_at = null
-      where week_ending = p_week_ending returning id into v_id;
-    else
-      insert into public.weekly_metrics(week_ending, registrations_cum, spend_cum, source, notes, entered_by,
-        reporting_owner, assigned_manager_id, status, submitted_by)
-      values (p_week_ending, p_registrations_cum, p_spend_cum, 'Actual', null, auth.uid(),
-        v_owner, v_manager, 'pending', auth.uid()) returning id into v_id;
-    end if;
-    v_status := 'pending';
+    insert into public.weekly_report_submissions(week_ending, registrations_cum, spend_cum, reporting_owner, submitted_by, assigned_manager_id)
+    values (p_week_ending, p_registrations_cum, p_spend_cum, v_owner, auth.uid(), v_manager)
+    returning id into v_id;
+    perform public.log_activity('weekly_report_submitted', 'weekly_report_submission', v_id::text,
+      'Weekly report submitted for approval', jsonb_build_object('week_ending', p_week_ending, 'assigned_manager_id', v_manager));
+    return jsonb_build_object('id', v_id, 'status', 'pending');
   elsif v_role = 'manager' then
     if p_week_ending < current_date - 7 then raise exception 'Managers can only submit or correct recent reporting weeks; admins handle historical corrections'; end if;
     if exists (select 1 from public.weekly_metrics where week_ending = p_week_ending and entered_by <> auth.uid()) then
       raise exception 'This reporting week is owned by another user. Ask an admin to correct it';
     end if;
-    insert into public.weekly_metrics(week_ending, registrations_cum, spend_cum, source, notes, entered_by,
-      reporting_owner, assigned_manager_id, status, submitted_by, approved_by, approved_at)
-    values (p_week_ending, p_registrations_cum, p_spend_cum, 'Actual', null, auth.uid(),
-      v_owner, null, 'approved', auth.uid(), auth.uid(), now())
-    on conflict (week_ending) do update set registrations_cum = excluded.registrations_cum,
-      spend_cum = excluded.spend_cum, entered_by = auth.uid(), reporting_owner = excluded.reporting_owner,
-      submitted_by = auth.uid(), status = 'approved', approved_by = auth.uid(), approved_at = now()
-    returning id into v_id;
-    v_status := 'approved';
-  else
-    insert into public.weekly_metrics(week_ending, registrations_cum, spend_cum, source, notes, entered_by,
-      reporting_owner, assigned_manager_id, status, submitted_by, approved_by, approved_at)
-    values (p_week_ending, p_registrations_cum, p_spend_cum, 'Actual', null, auth.uid(),
-      v_owner, null, 'approved', auth.uid(), auth.uid(), now())
-    on conflict (week_ending) do update set registrations_cum = excluded.registrations_cum,
-      spend_cum = excluded.spend_cum, entered_by = auth.uid(), reporting_owner = excluded.reporting_owner,
-      assigned_manager_id = null, submitted_by = auth.uid(), status = 'approved',
-      approved_by = auth.uid(), approved_at = now()
-    returning id into v_id;
-    v_status := 'approved';
   end if;
-
-  perform public.log_activity('weekly_report_submitted', 'weekly_metric', v_id::text,
-    case when v_status = 'pending' then 'Weekly report submitted for approval' else 'Weekly report saved' end,
-    jsonb_build_object('week_ending', p_week_ending, 'status', v_status));
-  return jsonb_build_object('id', v_id, 'status', v_status);
+  insert into public.weekly_metrics(week_ending, registrations_cum, spend_cum, source, notes, entered_by,
+    reporting_owner, assigned_manager_id, status, submitted_by, approved_by, approved_at)
+  values (p_week_ending, p_registrations_cum, p_spend_cum, 'Actual', null, auth.uid(),
+    v_owner, null, 'approved', auth.uid(), auth.uid(), now())
+  on conflict (week_ending) do update set registrations_cum = excluded.registrations_cum,
+    spend_cum = excluded.spend_cum, entered_by = auth.uid(), reporting_owner = excluded.reporting_owner,
+    assigned_manager_id = null, status = 'approved', submitted_by = auth.uid(),
+    approved_by = auth.uid(), approved_at = now()
+  returning id into v_id;
+  perform public.log_activity('weekly_report_saved', 'weekly_metric', v_id::text,
+    'Weekly report saved', jsonb_build_object('week_ending', p_week_ending));
+  return jsonb_build_object('id', v_id, 'status', 'approved');
 end $$;
 
 create or replace function public.decide_weekly_report(p_id uuid, p_approve boolean)
 returns void language plpgsql security definer set search_path = public as $$
-declare w public.weekly_metrics;
+declare w public.weekly_report_submissions;
 begin
   if not public.has_role(auth.uid(), 'admin') and not public.has_role(auth.uid(), 'manager') then
     raise exception 'Only a reporting manager or admin can approve reports';
   end if;
-  select * into w from public.weekly_metrics where id = p_id for update;
+  select * into w from public.weekly_report_submissions where id = p_id for update;
   if not found or w.status <> 'pending' then raise exception 'This report is no longer pending'; end if;
   if not public.has_role(auth.uid(), 'admin') and w.assigned_manager_id <> auth.uid() then
     raise exception 'Only the assigned reporting manager can approve this report';
   end if;
-  update public.weekly_metrics set status = case when p_approve then 'approved' else 'rejected' end,
-    approved_by = auth.uid(), approved_at = now()
-  where id = p_id;
+  update public.weekly_report_submissions set status = case when p_approve then 'approved' else 'rejected' end,
+    decided_by = auth.uid(), decided_at = now() where id = p_id;
+  if p_approve then
+    insert into public.weekly_metrics(week_ending, registrations_cum, spend_cum, source, notes, entered_by,
+      reporting_owner, assigned_manager_id, status, submitted_by, approved_by, approved_at)
+    values (w.week_ending, w.registrations_cum, w.spend_cum, 'Actual', null, w.submitted_by,
+      w.reporting_owner, w.assigned_manager_id, 'approved', w.submitted_by, auth.uid(), now())
+    on conflict (week_ending) do update set registrations_cum = excluded.registrations_cum,
+      spend_cum = excluded.spend_cum, entered_by = excluded.entered_by,
+      reporting_owner = excluded.reporting_owner, assigned_manager_id = excluded.assigned_manager_id,
+      status = 'approved', submitted_by = excluded.submitted_by,
+      approved_by = auth.uid(), approved_at = now();
+  end if;
   perform public.log_activity(case when p_approve then 'weekly_report_approved' else 'weekly_report_rejected' end,
-    'weekly_metric', p_id::text,
-    case when p_approve then 'Weekly report approved' else 'Weekly report rejected' end,
+    'weekly_report_submission', p_id::text,
+    case when p_approve then 'Weekly report approved and applied to official metrics' else 'Weekly report rejected' end,
     jsonb_build_object('week_ending', w.week_ending, 'submitted_by', w.submitted_by));
 end $$;
 
