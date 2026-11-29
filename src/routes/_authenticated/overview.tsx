@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { useDataset } from "@/lib/dataset";
 import { derive, paceQuery, planSummaryQuery, summaryQuery, type Summary } from "@/lib/metrics";
+import { weeklyQuery } from "@/lib/api";
 import { deltaPct, fmtCompact, fmtINR, fmtNum, fmtPct } from "@/lib/format";
 import { DeltaChip, InfoTip, KpiCard, PageHeader, Panel, PillToggle, ProvTag, type Provenance } from "@/components/zenith/ui";
 import { Button } from "@/components/ui/button";
@@ -106,6 +107,8 @@ function Overview2025() {
 function Overview2027() {
   const plan = useQuery(planSummaryQuery());
   const base = useQuery(summaryQuery());
+  const weekly = useQuery(weeklyQuery());
+  const historicalPace = useQuery(paceQuery());
   const ev = plan.data?.event;
   if (!ev) return <div className="text-muted-foreground">Loading…</div>;
   const s25 = base.data;
@@ -114,6 +117,16 @@ function Overview2027() {
   const scale = s25 && s25.attended > 0 && projected ? projected / s25.attended : null;
   const sim: Summary | null = s25 && scale ? { ...s25, reach: s25.reach * scale, identified: s25.identified * scale, registered: s25.registered * scale, confirmed: s25.confirmed * scale, attended: projected ?? 0 } : null;
   const costPer = projected ? ev.marketing_budget / projected : null;
+  const attendanceRate = s25 && s25.registered > 0 ? s25.attended / s25.registered : 0;
+  const approvedWeekly = (weekly.data ?? []).filter((r) => r.source === "Actual" && r.status === "approved");
+  const latestWeekly = approvedWeekly.at(-1);
+  const previousWeekly = approvedWeekly.at(-2);
+  const daysLeft = Math.max(1, Math.ceil((new Date(ev.start_date).getTime() - Date.now()) / 86400000));
+  const registrationsNeeded = attendanceRate > 0 ? Math.max(0, ev.target_base / attendanceRate - (latestWeekly?.registrations_cum ?? 0)) : null;
+  const requiredDaily = registrationsNeeded !== null ? registrationsNeeded / daysLeft : null;
+  const actualDaily = latestWeekly && previousWeekly ? (latestWeekly.registrations_cum - previousWeekly.registrations_cum) / Math.max(1, Math.ceil((new Date(latestWeekly.week_ending).getTime() - new Date(previousWeekly.week_ending).getTime()) / 86400000)) : null;
+  const historicalPoint = (historicalPace.data ?? []).filter((r) => r.days_before >= daysLeft).at(-1);
+  const historicalRegistrationsAtSamePoint = historicalPoint && s25 ? s25.registered * historicalPoint.pct / 100 : null;
 
   return (
     <div className="mx-auto max-w-7xl space-y-6">
@@ -126,6 +139,14 @@ function Overview2027() {
         <KpiCard label="Net expected added" value={`+${fmtNum(plan.data?.expected_added)}`} prov="Assumed" delta={<span className="text-xs text-muted-foreground">{fmtNum(plan.data?.bets)} bets, gross +{fmtNum(plan.data?.gross_added)}</span>} />
         <KpiCard label="Seat cap per day" value={fmtNum(ev.seat_cap_per_day)} prov="Assumed" delta={<span className="text-xs text-muted-foreground">Stay passes stop near the cap</span>} />
       </div>
+      <Panel title="Registration pace to base target" action={<ProvTag kind="Simulated" />}>
+        <div className="grid gap-4 sm:grid-cols-3">
+          <KpiCard label="Registrations needed / day" value={requiredDaily !== null ? fmtNum(Math.ceil(requiredDaily)) : "Not available"} prov="Assumed" tip="Remaining registrations needed for the base attendee target, divided by days remaining. Uses the historical registration-to-attendance rate." />
+          <KpiCard label="Recent actual pace" value={actualDaily !== null ? fmtNum(Math.max(0, actualDaily)) + " / day" : "Awaiting weekly reports"} prov={latestWeekly ? "Source" : "Simulated"} tip="Calculated from the two latest approved weekly reporting entries. Until those exist, the actual pace cannot be calculated." />
+          <KpiCard label="2025 pace at same lead time" value={historicalRegistrationsAtSamePoint !== null ? fmtNum(Math.round(historicalRegistrationsAtSamePoint)) : "Not available"} prov="Source" tip="Historical cumulative registrations at the equivalent number of days before the event, scaled to the 2025 total." />
+        </div>
+        <p className="mt-3 text-sm text-muted-foreground">{actualDaily === null ? "Enter and approve at least two weekly reports to compare the current registration rate with the required rate." : actualDaily >= (requiredDaily ?? 0) ? "Current weekly pace is at or above the required rate for the base target." : "Current weekly pace is below the required rate. Review the campaign mix and consider corrective actions."} Historical comparison is a reference curve, not a 2027 actual.</p>
+      </Panel>
       <Panel title="Simulated funnel" action={<ProvTag kind="Simulated" />}>
         {sim ? <HorizontalFunnel s={sim} prov="Simulated" /> : <p className="text-sm text-muted-foreground">Import the 2025 source data to simulate the 2027 funnel from its conversion rates.</p>}
       </Panel>
