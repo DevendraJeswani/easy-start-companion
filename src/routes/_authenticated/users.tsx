@@ -66,9 +66,10 @@ function UsersPage() {
   return (
     <div className="mx-auto max-w-4xl space-y-6">
       <PageHeader title="Users" subtitle={isPreview ? "Admin preview · Explore team roles and controls. Changes require approval from the real Admin." : "Roles are enforced by database policies. Assign a reporting manager to each member before they submit weekly reports."} />
-      {!isPreview && <Panel title="Admin access requests">
-        <p className="mb-4 text-sm text-muted-foreground">Requests submitted from the public sign-in screen. Approving a request records your decision only; it does not grant Admin permissions. After verifying the requester, use “Add a user” below to create their account with the same email and the Admin role.</p>
-        {(accessRequests.data ?? []).length === 0 ? <p className="text-sm text-muted-foreground">No Admin access requests yet.</p> : <div className="space-y-3">
+      <Panel title="Admin access requests">
+        <p className="mb-4 text-sm text-muted-foreground">{isPreview ? "Illustrative request only. Explore the review controls; no real request will be approved or rejected in preview mode." : "Requests submitted from the public sign-in screen. Approving a request records your decision only; it does not grant Admin permissions. After verifying the requester, use Add a user below to create their account with the same email and the Admin role."}</p>
+        {isPreview ? <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border p-3"><div><p className="font-medium">reviewer@example.com</p><p className="text-xs text-muted-foreground">Illustrative preview request · Pending</p></div><div className="flex gap-2"><Button size="sm" onClick={requestAdminAction}>Approve request</Button><Button size="sm" variant="outline" onClick={requestAdminAction}>Reject</Button></div></div>
+          : (accessRequests.data ?? []).length === 0 ? <p className="text-sm text-muted-foreground">No Admin access requests yet.</p> : <div className="space-y-3">
           {(accessRequests.data ?? []).map((request) => <div key={request.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border p-3">
             <div className="min-w-0"><p className="break-all font-medium">{request.email}</p><p className="text-xs text-muted-foreground">Requested {new Date(request.requested_at).toLocaleString()} · <span className="capitalize">{request.status}</span></p></div>
             <div className="flex flex-wrap gap-2">
