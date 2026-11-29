@@ -2,7 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { toast } from "sonner";
-import { ArrowUpRight, Trophy, TriangleAlert } from "lucide-react";
+import { ArrowUpRight, Trophy, TriangleAlert, Info } from "lucide-react";
 import { budgetQuery, campaignMetricsQuery, createProposal, funnelQuery, simulate, type CampaignRow, type Simulation } from "@/lib/api";
 import { prioritise, topAndBottom, type Priority } from "@/lib/analysis";
 import { canEdit, meQuery } from "@/lib/roles";
@@ -12,6 +12,9 @@ import { Button } from "@/components/ui/button";
 import { Slider } from "@/components/ui/slider";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { useDataset } from "@/lib/dataset";
+import { planSummaryQuery } from "@/lib/metrics";
 
 export const Route = createFileRoute("/_authenticated/campaigns")({
   head: () => ({
@@ -33,7 +36,10 @@ const PRIORITY_STYLE: Record<Priority, string> = {
 const PRIORITY_LABEL: Record<Priority, string> = { scale: "Scale", fix: "Fix cost", retarget: "Retarget / cut", watch: "Watch" };
 
 function CampaignsPage() {
+  const { dataset } = useDataset();
   const m = useQuery(campaignMetricsQuery());
+  const plan = useQuery(planSummaryQuery());
+  if (dataset === "2027") return <PlanCampaigns />;
   const [open, setOpen] = useState<CampaignRow | null>(null);
   if (m.isLoading) return <div className="p-8 text-muted-foreground">Loading campaigns…</div>;
   if (m.error || !m.data) return <div className="mx-auto max-w-xl py-24 text-center"><h1 className="text-2xl font-bold">No campaign data yet</h1><p className="mt-2 text-muted-foreground">Import the 2025 dataset on the Data page (admin).</p></div>;
@@ -131,6 +137,13 @@ function CampaignDrawer({ c, avg, onClose }: { c: CampaignRow | null; avg: numbe
   );
 }
 
+function PlanCampaigns() {
+  const b = useQuery(budgetQuery());
+  return <div className="mx-auto max-w-7xl space-y-6"><PageHeader title="Campaign plan · 2027" subtitle="Forward-looking budget allocations and expected attendee contribution. Values are Assumed until actual campaign data is entered." /><Panel title="Planned campaign allocations" action={<ProvTag kind="Assumed" />}>
+    {(b.data?.lines ?? []).length ? <div className="space-y-3">{b.data!.lines.map((line) => <div key={line.name} className="rounded-xl border p-4"><div className="flex items-center justify-between gap-3"><b>{line.name}</b><b>{fmtINR(line.budget)}</b></div><div className="mt-1 text-sm text-muted-foreground">Expected added attendees: +{fmtNum(line.expected_added)} · planned cost per added attendee: {fmtINR(line.planned_cost_per_added_attendee)}</div></div>)}</div> : <p className="text-sm text-muted-foreground">No 2027 campaign allocations are configured yet. Add plan assumptions before evaluating campaign performance.</p>}
+  </Panel><BudgetSimulator /></div>;
+}
+
 function BudgetSimulator() {
   const qc = useQueryClient();
   const { data: me } = useQuery(meQuery());
@@ -148,7 +161,7 @@ function BudgetSimulator() {
   const src = lines.find((l) => l.name === from);
   const s = sim.data;
   return (
-    <Panel title="Budget simulator (2027)" action={<ProvTag kind="Simulated" />}>
+    <Panel title={<span className="flex items-center gap-2">Budget simulator (2027) <Popover><PopoverTrigger asChild><button type="button" aria-label="About budget simulator" className="rounded-full p-1 text-muted-foreground hover:bg-secondary"><Info className="h-4 w-4" /></button></PopoverTrigger><PopoverContent align="start"><p className="text-sm font-semibold">What does this do?</p><p className="mt-1 text-sm text-muted-foreground">Test how moving budget between planned campaigns could affect expected registrations and attendance. A simulation does not change the approved budget. You can submit a proposal for an Admin or Manager to review.</p></PopoverContent></Popover></span>} action={<ProvTag kind="Simulated" />}>
       {!lines.length ? <p className="text-sm text-muted-foreground">The 2027 plan is not loaded.</p> : (
         <div className="space-y-4">
           <div className="grid gap-4 md:grid-cols-3">
