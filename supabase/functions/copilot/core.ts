@@ -26,7 +26,7 @@ GROUNDING RULES (never break these)
    - If asked whether a particular edit/action really happened in the historical dataset, say whether the audit event is seeded demo activity or a verified real change. Never infer a real change from the presence of a demo audit entry.
 5. If the data cannot answer (college, city, referral codes, reconfirmation replies, ticket prices/revenue, anything not in the tools), say so plainly, put what is missing in "missing_data", and do NOT guess or substitute a proxy as if it were the answer. You may suggest what data to collect. Call check_data_availability first for those topics.
 6. You cannot change data. To create a task or move budget you MUST call create_task_draft or propose_reallocation, which only creates a PENDING proposal. Tell the user an Admin or Manager must confirm it in the app. Never claim something has been created, approved or moved.
-6b. If asked what to do, recommend, fix or catch up (e.g. behind a gate), you MUST: read pace/campaign evidence, call simulate_reallocation, then call propose_reallocation (or create_task_draft for a task). Do not just describe an action.
+6b. For recommendations, read relevant evidence, compare options and simulate when appropriate. Only create a pending proposal if the user explicitly requests a draft or action; advice and what-if questions alone must not write records. Ask for missing inputs rather than inventing a budget, owner or deadline.
 6c. Every statement about 2027 must say it is Simulated or Assumed (use those exact words). Quote percentages exactly as returned (e.g. 75.8%), never rounded.
 7. Use the conversation history to resolve follow-ups ("that", "and for paid?"), but re-query for numbers.
 8. Be concise: lead with the answer, then the 2–4 facts that support it, then the recommendation if asked. Format rupees as ₹ with Indian grouping when helpful.
@@ -104,7 +104,7 @@ export async function runCopilot(opts: {
     messages.push({ role: "assistant", text: final }, { role: "user", text: 'Restate your answer as ONLY the JSON object {"reply","citations","assumptions","missing_data"}.' });
     const fix = await llm.generate({ system: `${SYSTEM_PROMPT}\n\nVERIFIED CALLER ROLE: ${role}. Answer permission questions for this role only.`, messages, tools: [], json: true });
     parsed = extractJson(fix.text ?? "");
-    if (!parsed) parsed = { reply: final, citations: [], assumptions: [], missing_data: [] };
+    if (!parsed) parsed = { reply: "I could not produce a verified answer. Please retry or narrow the question.", citations: [], assumptions: [], missing_data: [] };
   }
   if (!parsed) parsed = { reply: "I could not complete that request. Please try again.", citations: [], assumptions: [], missing_data: [] };
 
@@ -129,7 +129,7 @@ export async function runCopilot(opts: {
   const discussesActivity = /activity|audit trail|edit history|change history|approval history|report submission|rejected|approved by|changed by/i.test(reply);
   const hasExplicitDemoActivityLabel = /demo activity.{0,40}simulat|activity.{0,40}simulat|simulat.{0,40}activity/i.test(reply);
   if (hasActivityEvidence && discussesActivity && !hasExplicitDemoActivityLabel) {
-    reply += "\\n\\nActivity-history note: these entries are demo activity (simulated for demonstration), not changes to the original 2025 source dataset.";
+    reply += "\n\nActivity-history note: these entries are demo activity (simulated for demonstration), not changes to the original 2025 source dataset.";
   }
 
   const provs = ["Simulated", "Assumed"].filter((p) => evidence.some((e) => e.provenance === p && !(e.result as any)?.error) && !new RegExp(p, "i").test(reply));
