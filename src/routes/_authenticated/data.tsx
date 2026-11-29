@@ -4,7 +4,6 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { CheckCircle2, AlertTriangle, Upload, RotateCcw, Pencil } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
-import { meQuery } from "@/lib/roles";
 import { useAdminPreview } from "@/components/zenith/admin-preview";
 import { summaryQuery, type Summary } from "@/lib/metrics";
 import { SOURCE_SHEETS, normalizeHeader, type SourceTable } from "@/lib/source-sheets";
@@ -48,10 +47,6 @@ const EXPLAIN: Record<string, string> = {
 };
 
 function DataPage() {
-  const { data: me } = useQuery(meQuery());
-  if (me && me.role !== "admin") {
-    return <div className="mx-auto max-w-xl py-24 text-center"><h1 className="text-2xl font-bold">Admins only</h1><p className="mt-2 text-muted-foreground">Data import and row editing are limited to admins.</p></div>;
-  }
   return (
     <div className="mx-auto max-w-7xl space-y-6">
       <PageHeader title="Data" subtitle="CampusFest 2025 – source data (historical)" />
