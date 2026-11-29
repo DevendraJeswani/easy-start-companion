@@ -95,6 +95,7 @@ function LayoutContent() {
                 <Link
                   key={n.to}
                   to={n.to}
+                  preload="intent"
                   title={n.label}
                   className={cn(
                     "flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors",
