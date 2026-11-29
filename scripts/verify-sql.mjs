@@ -95,6 +95,8 @@ for (const [bet, v, v2, want] of [["Commitment Engine", 84, null, "scale"], ["Co
 // ---- roles / RLS / proposal workflow ----
 const uid = async (email, role) => { const id = await one("insert into auth.users(email) values ($1) returning id", [email]); await db.query("delete from public.user_roles where user_id=$1", [id]); await db.query("insert into public.user_roles(user_id, role) values ($1,$2)", [id, role]); return id; };
 const admin = await uid("admin@zenith.demo", "admin"), mgr = await uid("manager@zenith.demo", "manager"), mem = await uid("member@zenith.demo", "member");
+const accessRequestId = await one("insert into public.admin_access_requests(email) values ('requester@example.com') returning id");
+
 const as = async (id, sql, params) => {
   await db.exec(`set role authenticated; select set_config('test.uid','${id}', false)`);
   try { return { rows: (await db.query(sql, params)).rows }; } catch (e) { return { error: e.message }; } finally { await db.exec("reset role"); }
@@ -110,6 +112,11 @@ eq("member cannot import data", !!(await as(mem, "select public.import_rows('src
 eq("manager cannot import data", !!(await as(mgr, "select public.import_rows('src_event','[]'::jsonb,0)")).error, true);
 eq("admin import_rows works", (await as(admin, "select public.import_rows('src_readme','[{\"topic\":\"t\",\"description\":\"d\"}]'::jsonb, 100)")).rows?.[0]?.import_rows, 1);
 eq("member cannot read change_log", (await as(mem, "select count(*)::int c from public.change_log")).rows[0].c, 0);
+eq("member cannot read Admin access requests", (await as(mem, "select count(*)::int c from public.admin_access_requests")).rows[0].c, 0);
+eq("manager cannot read Admin access requests", (await as(mgr, "select count(*)::int c from public.admin_access_requests")).rows[0].c, 0);
+eq("admin can read Admin access requests", (await as(admin, "select count(*)::int c from public.admin_access_requests")).rows[0].c, 1);
+eq("member cannot approve Admin access request", (await as(mem, "update public.admin_access_requests set status='approved' where id=$1 returning id", [accessRequestId])).rows?.length, 0);
+eq("admin can approve Admin access request", (await as(admin, "update public.admin_access_requests set status='approved', reviewed_by=$1, reviewed_at=now() where id=$2 returning status", [admin, accessRequestId])).rows?.[0]?.status, "approved");
 
 // demo workflow: copilot proposes -> manager approves -> budget moved, task created, logged
 const pid = (await as(mem, "select public.create_proposal('reallocate_budget','Move ₹10K reserve to referral squads', $1::jsonb, 'G2 pace 44% vs 51%')",
