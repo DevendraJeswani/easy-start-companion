@@ -36,7 +36,7 @@ function UsersPage() {
   const { data: me } = useQuery(meQuery());
   const profiles = useQuery(profilesQuery());
   const roles = useQuery(userRolesQuery());
-  const accessRequests = useQuery(adminAccessRequestsQuery());
+  const accessRequests = useQuery({ ...adminAccessRequestsQuery(), enabled: me?.role === "admin" });
   const create = useServerFn(adminCreateUser);
   const [f, setF] = useState<{ email: string; password: string; role: AppRole }>({ email: "", password: "", role: "member" });
   const change = useMutation({ mutationFn: ({ id, role }: { id: string; role: AppRole }) => setRole(id, role), onSuccess: () => { toast.success("Role updated"); qc.invalidateQueries({ queryKey: ["user_roles"] }); qc.invalidateQueries({ queryKey: ["profiles"] }); }, onError: (e: Error) => toast.error(e.message) });
@@ -44,7 +44,8 @@ function UsersPage() {
   const add = useMutation({ mutationFn: () => create({ data: f }), onSuccess: () => { toast.success("User created"); setF({ email: "", password: "", role: "member" }); qc.invalidateQueries({ queryKey: ["profiles"] }); qc.invalidateQueries({ queryKey: ["user_roles"] }); }, onError: (e: Error) => toast.error(e.message) });
   const reviewRequest = useMutation({ mutationFn: ({ id, status }: { id: string; status: "approved" | "rejected" }) => reviewAdminAccessRequest(id, status, me!.id), onSuccess: () => { toast.success("Access request updated"); qc.invalidateQueries({ queryKey: ["admin_access_requests"] }); }, onError: (e: Error) => toast.error(e.message) });
 
-  if (me && me.role !== "admin") return <div className="mx-auto max-w-xl py-24 text-center"><h1 className="text-2xl font-bold">Admins only</h1><p className="mt-2 text-muted-foreground">User management is limited to admins.</p></div>;
+  if (!me) return <div className="p-8 text-sm text-muted-foreground">Loading users…</div>;
+  if (me.role !== "admin") return <div className="mx-auto max-w-xl py-24 text-center"><h1 className="text-2xl font-bold">Admins only</h1><p className="mt-2 text-muted-foreground">User management is limited to admins.</p></div>;
   const roleOf = (id: string): AppRole => { const r = (roles.data ?? []).filter((x) => x.user_id === id).map((x) => x.role); return r.includes("admin") ? "admin" : r.includes("manager") ? "manager" : "member"; };
   const managers = (profiles.data ?? []).filter((p) => roleOf(p.id) === "manager" || roleOf(p.id) === "admin").sort((a,b) => (a.email ?? "").localeCompare(b.email ?? ""));
   const managerLabel = (id: string) => { const i = managers.findIndex((m) => m.id === id); return i >= 0 ? `Demo Manager ${i + 1}` : "Unassigned"; };
