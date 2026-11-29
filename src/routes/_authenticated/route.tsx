@@ -54,7 +54,13 @@ function Layout() {
     if (localStorage.getItem(key) !== "true") setTourOpen(true);
   }, [me?.id]);
 
-  function goTourStep(next: number) {\n    const step = TOUR_STEPS[next];\n    if (step?.to) navigate({ to: step.to as never });\n    setTourStep(next);\n  }\n\n  function finishTour() {
+  function goTourStep(next: number) {
+    const step = TOUR_STEPS[next];
+    if (step?.to) navigate({ to: step.to as never });
+    setTourStep(next);
+  }
+
+  function finishTour() {
     if (me?.id) localStorage.setItem(`zenith.tour.completed.${me.id}`, "true");
     setTourOpen(false);
     setTourStep(0);
