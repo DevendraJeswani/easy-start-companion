@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { profilesQuery, setRole, setReportingManager, userRolesQuery, adminAccessRequestsQuery, reviewAdminAccessRequest } from "@/lib/api";
 import { adminCreateUser } from "@/lib/users.functions";
 import { meQuery, type AppRole } from "@/lib/roles";
+import { useAdminPreview } from "@/components/zenith/admin-preview";
 import { PageHeader, Panel } from "@/components/zenith/ui";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -45,22 +46,22 @@ function UsersPage() {
   const reviewRequest = useMutation({ mutationFn: ({ id, status }: { id: string; status: "approved" | "rejected" }) => reviewAdminAccessRequest(id, status, me!.id), onSuccess: () => { toast.success("Access request updated"); qc.invalidateQueries({ queryKey: ["admin_access_requests"] }); }, onError: (e: Error) => toast.error(e.message) });
 
   if (!me) return <div className="p-8 text-sm text-muted-foreground">Loading users…</div>;
-  if (me.role !== "admin") return <div className="mx-auto max-w-xl py-24 text-center"><h1 className="text-2xl font-bold">Admins only</h1><p className="mt-2 text-muted-foreground">User management is limited to admins.</p></div>;
+
   const roleOf = (id: string): AppRole => { const r = (roles.data ?? []).filter((x) => x.user_id === id).map((x) => x.role); return r.includes("admin") ? "admin" : r.includes("manager") ? "manager" : "member"; };
   const managers = (profiles.data ?? []).filter((p) => roleOf(p.id) === "manager" || roleOf(p.id) === "admin").sort((a,b) => (a.email ?? "").localeCompare(b.email ?? ""));
   const managerLabel = (id: string) => { const i = managers.findIndex((m) => m.id === id); return i >= 0 ? `Demo Manager ${i + 1}` : "Unassigned"; };
   return (
     <div className="mx-auto max-w-4xl space-y-6">
-      <PageHeader title="Users" subtitle="Roles are enforced by database policies. Assign a reporting manager to each member before they submit weekly reports." />
-      <Panel title="Admin access requests">
+      <PageHeader title="Users" subtitle={isPreview ? "Admin preview · Explore team roles and controls. Changes require approval from the real Admin." : "Roles are enforced by database policies. Assign a reporting manager to each member before they submit weekly reports."} />
+      {!isPreview && <Panel title="Admin access requests">
         <p className="mb-4 text-sm text-muted-foreground">Requests submitted from the public sign-in screen. Approving a request records your decision only; it does not grant Admin permissions. After verifying the requester, use “Add a user” below to create their account with the same email and the Admin role.</p>
         {(accessRequests.data ?? []).length === 0 ? <p className="text-sm text-muted-foreground">No Admin access requests yet.</p> : <div className="space-y-3">
           {(accessRequests.data ?? []).map((request) => <div key={request.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border p-3">
             <div className="min-w-0"><p className="break-all font-medium">{request.email}</p><p className="text-xs text-muted-foreground">Requested {new Date(request.requested_at).toLocaleString()} · <span className="capitalize">{request.status}</span></p></div>
             <div className="flex flex-wrap gap-2">
               {request.status === "pending" ? <>
-                <Button size="sm" onClick={() => reviewRequest.mutate({ id: request.id, status: "approved" })} disabled={reviewRequest.isPending}>Approve request</Button>
-                <Button size="sm" variant="outline" onClick={() => reviewRequest.mutate({ id: request.id, status: "rejected" })} disabled={reviewRequest.isPending}>Reject</Button>
+                <Button size="sm" onClick={() => { if (isPreview) requestAdminAction(); else reviewRequest.mutate({ id: request.id, status: "approved" }); }} disabled={reviewRequest.isPending}>Approve request</Button>
+                <Button size="sm" variant="outline" onClick={() => { if (isPreview) requestAdminAction(); else reviewRequest.mutate({ id: request.id, status: "rejected" }); }} disabled={reviewRequest.isPending}>Reject</Button>
               </> : request.status === "approved" ? <Button size="sm" variant="outline" onClick={() => setF({ email: request.email, password: "", role: "admin" })}>Use email in Add a user</Button> : null}
             </div>
           </div>)}
@@ -71,8 +72,8 @@ function UsersPage() {
           <thead><tr className="text-left text-muted-foreground"><th className="py-2">Email</th><th>Role</th><th>Reporting manager</th></tr></thead>
           <tbody>{(profiles.data ?? []).map((p) => (
             <tr key={p.id} className="border-t"><td className="py-2.5">{p.email}{p.id === me?.id && <span className="ml-2 text-xs text-muted-foreground">(you)</span>}</td>
-              <td><Select value={roleOf(p.id)} onValueChange={(v) => change.mutate({ id: p.id, role: v as AppRole })} disabled={p.id === me?.id}><SelectTrigger className="h-8 w-36"><SelectValue /></SelectTrigger><SelectContent>{(["admin", "manager", "member"] as AppRole[]).map((r) => <SelectItem key={r} value={r}>{r}</SelectItem>)}</SelectContent></Select></td>
-              <td>{roleOf(p.id) === "member" ? <Select value={p.reporting_manager_id ?? "unassigned"} onValueChange={(v) => assignManager.mutate({ id: p.id, manager: v === "unassigned" ? null : v })}><SelectTrigger className="h-8 w-48"><SelectValue placeholder="Assign manager" /></SelectTrigger><SelectContent><SelectItem value="unassigned">Unassigned</SelectItem>{managers.slice(0,5).map((m) => <SelectItem key={m.id} value={m.id}>{managerLabel(m.id)}</SelectItem>)}</SelectContent></Select> : <span className="text-xs text-muted-foreground">—</span>}</td></tr>
+              <td><Select value={roleOf(p.id)} onValueChange={(v) => { if (isPreview) requestAdminAction(); else change.mutate({ id: p.id, role: v as AppRole }); }} disabled={p.id === me?.id}><SelectTrigger className="h-8 w-36"><SelectValue /></SelectTrigger><SelectContent>{(["admin", "manager", "member"] as AppRole[]).map((r) => <SelectItem key={r} value={r}>{r}</SelectItem>)}</SelectContent></Select></td>
+              <td>{roleOf(p.id) === "member" ? <Select value={p.reporting_manager_id ?? "unassigned"} onValueChange={(v) => { if (isPreview) requestAdminAction(); else assignManager.mutate({ id: p.id, manager: v === "unassigned" ? null : v }); }}><SelectTrigger className="h-8 w-48"><SelectValue placeholder="Assign manager" /></SelectTrigger><SelectContent><SelectItem value="unassigned">Unassigned</SelectItem>{managers.slice(0,5).map((m) => <SelectItem key={m.id} value={m.id}>{managerLabel(m.id)}</SelectItem>)}</SelectContent></Select> : <span className="text-xs text-muted-foreground">—</span>}</td></tr>
           ))}</tbody>
         </table>
         <ul className="mt-4 space-y-1 text-xs text-muted-foreground">{(Object.keys(ROLE_HELP) as AppRole[]).map((r) => <li key={r}><b className="text-foreground">{r}</b>: {ROLE_HELP[r]}</li>)}</ul>
@@ -84,7 +85,7 @@ function UsersPage() {
           <Input className="w-64" placeholder="email" value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} />
           <Input className="w-48" type="password" placeholder="password (8+ chars)" value={f.password} onChange={(e) => setF({ ...f, password: e.target.value })} />
           <Select value={f.role} onValueChange={(v) => setF({ ...f, role: v as AppRole })}><SelectTrigger className="w-36"><SelectValue /></SelectTrigger><SelectContent>{(["admin", "manager", "member"] as AppRole[]).map((r) => <SelectItem key={r} value={r}>{r}</SelectItem>)}</SelectContent></Select>
-          <Button disabled={!f.email || f.password.length < 8 || add.isPending} onClick={() => add.mutate()}>Create</Button>
+          <Button disabled={!f.email || f.password.length < 8 || add.isPending} onClick={() => { if (isPreview) requestAdminAction(); else add.mutate(); }}>Create</Button>
         </div>
       </Panel>
     </div>
