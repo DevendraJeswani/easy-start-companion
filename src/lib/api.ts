@@ -75,6 +75,7 @@ export type Proposal = {
 export type Activity = { id: number; at: string; actor_email: string | null; action: string; summary: string };
 export type WeeklyMetric = { id: string; week_ending: string; registrations_cum: number; identified_cum: number | null; spend_cum: number | null; source: "Actual" | "Simulated"; notes: string | null; reporting_owner: string | null; assigned_manager_id: string | null; status: "pending" | "approved" | "rejected"; submitted_by: string | null; approved_by: string | null; approved_at: string | null };
 export type WeeklySubmission = { id: string; week_ending: string; registrations_cum: number; spend_cum: number | null; reporting_owner: string; submitted_by: string; assigned_manager_id: string; status: "pending" | "approved" | "rejected"; created_at: string };
+export type ReportingManager = { id: string; label: string };
 export type CopilotAnswer = {
   conversation_id: string; reply: string; citations: { id: string; tool: string; args: Record<string, unknown>; provenance: "Source" | "Assumed" | "Simulated" }[];
   assumptions: string[]; missing_data: string[];
@@ -100,6 +101,7 @@ export const proposalsQuery = () => queryOptions({ queryKey: ["proposals"], quer
 export const activityQuery = () => queryOptions({ queryKey: ["activity"], queryFn: async () => { const { data, error } = await db.from("activity_log").select("id,at,actor_email,action,summary").order("at", { ascending: false }).limit(60); if (error) throw new Error(error.message); return (data ?? []) as Activity[]; } });
 export const weeklyQuery = () => queryOptions({ queryKey: ["weekly"], queryFn: async () => { const { data, error } = await db.from("weekly_metrics").select("*").order("week_ending"); if (error) throw new Error(error.message); return (data ?? []) as WeeklyMetric[]; } });
 export const weeklySubmissionsQuery = () => queryOptions({ queryKey: ["weekly_submissions"], queryFn: async () => { const { data, error } = await db.from("weekly_report_submissions").select("*").order("created_at", { ascending: false }); if (error) throw new Error(error.message); return (data ?? []) as WeeklySubmission[]; } });
+export const reportingManagersQuery = () => queryOptions({ queryKey: ["reporting_managers"], queryFn: () => call<ReportingManager[]>("list_reporting_managers") });
 export const userRolesQuery = () => queryOptions({ queryKey: ["user_roles"], queryFn: async () => { const { data, error } = await db.from("user_roles").select("user_id,role"); if (error) throw new Error(error.message); return (data ?? []) as { user_id: string; role: "admin" | "manager" | "member" }[]; } });
 export const planItemsQuery = () => queryOptions({ queryKey: ["plan_items_all"], queryFn: async () => { const { data, error } = await db.from("plan_items").select("id,name,kind").order("sort"); if (error) throw new Error(error.message); return (data ?? []) as { id: string; name: string; kind: string }[]; } });
 
