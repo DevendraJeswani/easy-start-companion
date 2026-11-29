@@ -35,7 +35,7 @@ returns table(id uuid, label text) language sql stable security definer set sear
     from public.profiles p
     where exists (select 1 from public.user_roles r where r.user_id = p.id and r.role = 'manager')
   ) ranked where ranked.n <= 5 order by ranked.n
-$;
+$$;
 revoke execute on function public.list_reporting_managers() from public, anon;
 grant execute on function public.list_reporting_managers() to authenticated, service_role;
 
