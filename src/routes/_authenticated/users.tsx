@@ -27,8 +27,8 @@ export const Route = createFileRoute("/_authenticated/users")({
 
 const ROLE_HELP: Record<AppRole, string> = {
   admin: "Everything: users, data import/reset, targets, budget, thresholds.",
-  manager: "Create/edit campaigns, tasks and weekly metrics; approve AI-suggested actions.",
-  member: "Read-only; can update the status of tasks assigned to them.",
+  manager: "Manage tasks and recent weekly reporting; approve reports submitted by assigned members and AI-suggested actions. Cannot edit historical source data.",
+  member: "View dashboards, update assigned task status and submit weekly reports for reporting-manager approval.",
 };
 
 function UsersPage() {
@@ -45,7 +45,7 @@ function UsersPage() {
   const roleOf = (id: string): AppRole => { const r = (roles.data ?? []).filter((x) => x.user_id === id).map((x) => x.role); return r.includes("admin") ? "admin" : r.includes("manager") ? "manager" : "member"; };\n  const managers = (profiles.data ?? []).filter((p) => roleOf(p.id) === "manager" || roleOf(p.id) === "admin").sort((a,b) => (a.email ?? "").localeCompare(b.email ?? ""));\n  const managerLabel = (id: string) => { const i = managers.findIndex((m) => m.id === id); return i >= 0 ? `Demo Manager ${i + 1}` : "Unassigned"; };
   return (
     <div className="mx-auto max-w-4xl space-y-6">
-      <PageHeader title="Users" subtitle="Roles are stored in user_roles and enforced by database policies, not just hidden in the UI." />
+      <PageHeader title="Users" subtitle="Roles are enforced by database policies. Assign a reporting manager to each member before they submit weekly reports." />
       <Panel title="Team">
         <table className="w-full text-sm">
           <thead><tr className="text-left text-muted-foreground"><th className="py-2">Email</th><th>Role</th><th>Reporting manager</th></tr></thead>
