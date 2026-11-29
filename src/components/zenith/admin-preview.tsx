@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode, type FormEvent } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { ShieldCheck, X } from "lucide-react";
 import { toast } from "sonner";
@@ -29,7 +29,7 @@ export function AdminPreviewProvider({ children }: { children: ReactNode }) {
   }, [isPreview]);
   const value = useMemo(() => ({ isPreview, requestAdminAction }), [isPreview, requestAdminAction]);
 
-  async function submit(e: React.FormEvent) {
+  async function submit(e: FormEvent) {
     e.preventDefault();
     try {
       await sendRequest({ data: { email: email.trim() } });
