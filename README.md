@@ -23,7 +23,7 @@ Roles (stored in `user_roles`, enforced by Postgres RLS, not just hidden in the 
 - **Manager**: create/edit tasks, weekly metrics, plan lines; approve AI-suggested actions.
 - **Member**: read-only; may only change the **status** of tasks assigned to them (enforced by a trigger).
 
-Demo logins (one-click buttons on the sign-in page): `admin@zenith.demo`, `manager@zenith.demo`, `member@zenith.demo`, password `Demo@1234`.
+Demo login: the public sign-in page offers a restricted one-click Member demo (`member@zenith.demo`, password `Demo@1234`). Admin access is not publicly provisioned. Visitors can submit an Admin access request with their email; an existing Admin reviews it in Users, verifies the requester, then creates the account and assigns the Admin role. Approval of the request alone never grants privileges.
 
 ## Data sources and what is not in them
 
