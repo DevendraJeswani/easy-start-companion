@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { CheckCircle2, AlertTriangle, Upload, RotateCcw, Pencil } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAdminPreview } from "@/components/zenith/admin-preview";
+import { meQuery } from "@/lib/roles";
 import { summaryQuery, type Summary } from "@/lib/metrics";
 import { SOURCE_SHEETS, normalizeHeader, type SourceTable } from "@/lib/source-sheets";
 import { sheetToRows } from "@/lib/xlsx-parse";
@@ -47,6 +48,9 @@ const EXPLAIN: Record<string, string> = {
 };
 
 function DataPage() {
+  const { isPreview } = useAdminPreview();
+  const { data: me } = useQuery(meQuery());
+  if (me && me.role !== "admin" && !isPreview) return <div className="mx-auto max-w-xl py-24 text-center"><h1 className="text-2xl font-bold">Admins only</h1><p className="mt-2 text-muted-foreground">Open Admin Preview to explore this panel.</p></div>;
   return (
     <div className="mx-auto max-w-7xl space-y-6">
       <PageHeader title="Data" subtitle="CampusFest 2025 – source data (historical)" />
