@@ -54,7 +54,7 @@ function UsersPage() {
     { id: "preview-manager", email: "manager@zenith.demo", full_name: "Demo Manager", reporting_manager_id: null },
     { id: "preview-member", email: "member@zenith.demo", full_name: "Demo Member", reporting_manager_id: "preview-manager" },
   ];
-  const visibleProfiles = isPreview && !(profiles.data?.length) ? previewProfiles : profiles.data ?? [];
+  const visibleProfiles = isPreview ? previewProfiles : profiles.data ?? [];
   const roleOf = (id: string): AppRole => {
     if (id === "preview-admin") return "admin";
     if (id === "preview-manager") return "manager";
